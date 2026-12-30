@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#F4EFE6" />
+  <title>Sign In · CampusPilot 3D Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/login.css" />
+</head>
+<body>
+  <div id="login-3d-bg" class="login-3d-bg" aria-hidden="true"></div>
+
+  <main class="auth-shell">
+    <div class="auth-top">
+      <a href="/" class="back-link">&larr; Back to CampusPilot</a>
+      <span id="auth-mode-badge" class="mode-badge">Auth · Local / Supabase-ready</span>
+    </div>
+
+    <section class="auth-card">
+      <div class="auth-kicker">WORKSPACE ACCESS</div>
+      <h1 class="auth-title">Open your 3D study desk</h1>
+      <p class="auth-sub">Sign in to sync your semester plan, or enter immediately in Guest Mode.</p>
+
+      <div class="auth-tabs" role="tablist">
+        <button id="tab-signin" class="auth-tab is-active" type="button">Sign In</button>
+        <button id="tab-signup" class="auth-tab" type="button">Create Account</button>
+      </div>
+
+      <div id="auth-error" class="auth-error is-hidden" role="alert"></div>
+
+      <form id="auth-form" class="auth-form">
+
+        <div class="field">
+          <label for="auth-email">Email address</label>
+          <input id="auth-email" type="email" placeholder="student@university.edu" autocomplete="email" required />
+        </div>
+
+        <div class="field">
+          <label for="auth-password">Password</label>
+          <input id="auth-password" type="password" placeholder="At least 8 characters" autocomplete="current-password" required />
+        </div>
+
+        <button id="btn-submit" type="submit" class="btn-primary">Sign In to 3D Desk</button>
+      </form>
+
+      <div class="divider"><span>or try without an account</span></div>
+
+      <button id="btn-guest" type="button" class="btn-guest">
+        <span>Continue as Guest</span>
+        <span class="guest-tag">1-Click Demo</span>
+      </button>
+
+      <p class="guest-note">
+        Guest Mode opens the 3D desk pre-loaded with the sample semester—great for quick previews.
+      </p>
+    </section>
+  </main>
+
+  <script type="module">
+    import { Landing3DScene } from "/landing3d.js";
+    import { guestId } from "/auth.js";
+
+    const bgEl = document.getElementById("login-3d-bg");
+    try { new Landing3DScene(bgEl); } catch (_) { bgEl.style.display = "none"; }
+
+    // Already signed in? Straight to the desk.
+    try {
+      const saved = JSON.parse(localStorage.getItem("campuspilot-session") || "null");
+      if (saved && saved.token) window.location.replace("/studio");
+    } catch (_) {}
+
+    let mode = "signin";
+    const tabSignin = document.getElementById("tab-signin");
+    const tabSignup = document.getElementById("tab-signup");
+    const submitBtn = document.getElementById("btn-submit");
+    const errEl = document.getElementById("auth-error");
+    const passInput = document.getElementById("auth-password");
+
+    function setError(msg) {
+      errEl.classList.toggle("is-hidden", !msg);
+      errEl.textContent = msg || "";
+    }
+    function setMode(next) {
+      mode = next; setError("");
+      tabSignin.classList.toggle("is-active", mode === "signin");
+      tabSignup.classList.toggle("is-active", mode === "signup");
+      submitBtn.textContent = mode === "signin" ? "Sign In to 3D Desk" : "Create Account & Enter";
+      passInput.autocomplete = mode === "signin" ? "current-password" : "new-password";
+    }
+    tabSignin.addEventListener("click", () => setMode("signin"));
+    tabSignup.addEventListener("click", () => setMode("signup"));
+    if (new URLSearchParams(location.search).get("mode") === "signup") setMode("signup");
+
+    fetch("/api/state", { headers: { "X-CampusPilot-User": guestId() } })
+      .then((r) => r.json())
+      .then((info) => {
+        document.getElementById("auth-mode-badge").textContent =
+          info.database === "supabase" ? "Auth · Supabase" : "Auth · Local / Supabase-ready";
+      }).catch(() => {});
+
+    document.getElementById("auth-form").addEventListener("submit", async (e) => {
+      e.preventDefault(); setError("");
+      submitBtn.disabled = true;
+      const prevLabel = submitBtn.textContent;
+      submitBtn.textContent = mode === "signin" ? "Signing in..." : "Creating account...";
+      try {
+        const res = await fetch(mode === "signin" ? "/api/auth/login" : "/api/auth/signup", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: document.getElementById("auth-email").value.trim(),
+            password: passInput.value,
+            guest_user_id: guestId(),
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) { setError(data.error || "Could not sign in."); return; }
+        localStorage.setItem("campuspilot-session", JSON.stringify({ token: data.token, email: data.email }));
+        window.location.href = "/studio";
+      } catch (_) { setError("Network error while connecting to server."); }
+      finally { submitBtn.disabled = false; submitBtn.textContent = prevLabel; }
+    });
+
+    document.getElementById("btn-guest").addEventListener("click", () => {
+      guestId(); // ensure this browser has its own guest workspace
+      window.location.href = "/studio";
+    });
+  </script>
+</body>
+</html>

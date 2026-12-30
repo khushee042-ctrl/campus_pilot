@@ -244,6 +244,8 @@ class CampusPilotHandler(BaseHTTPRequestHandler):
             rel = "landing.html"
         elif path in ("/studio", "/app"):
             rel = "index.html"
+        elif path in ("/login", "/signin"):
+            rel = "login.html"
         else:
             rel = path.lstrip("/")
         target = (WEB_DIR / rel).resolve()
