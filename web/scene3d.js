@@ -1,5 +1,5 @@
-import * as THREE from "/vendor/three.module.min.js";
-import { OrbitControls } from "/vendor/OrbitControls.js";
+import * as THREE from "./vendor/three.module.min.js";
+import { OrbitControls } from "./vendor/OrbitControls.js";
 
 const COURSE_HEX = {
   "CS 301": 0x355b7e,
