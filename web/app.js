@@ -1,4 +1,4 @@
-import { CampusDeskScene } from "/scene3d.js";
+import { CampusDeskScene } from "./scene3d.js";
 
 const COURSE_STYLES = {
   "CS 301": { fg: "#2F4F6F", bg: "#E9EFF5" },
