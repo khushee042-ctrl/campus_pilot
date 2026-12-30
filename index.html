@@ -3,291 +3,292 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#F5F1E8" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <title>CampusPilot · 3D Academic Studio</title>
+  <meta name="theme-color" content="#F4EFE6" />
+  <title>CampusPilot — 3D Academic Planner &amp; Adaptive Replanning Studio</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
-    href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="web/styles.css" />
+  <link rel="stylesheet" href="web/landing.css" />
 </head>
 <body>
-  <div class="studio-shell">
-    <!-- Left / Center: Interactive 3D Study Desk Diorama -->
-    <main class="stage-pane">
-      <div id="canvas-wrap" class="canvas-wrap"></div>
+  <!-- Full-Screen Interactive 3D Canvas -->
+  <div id="landing-3d-bg" class="landing-3d-bg" aria-hidden="true"></div>
 
-      <!-- Top Floating Editorial HUD -->
-      <header class="stage-hud-top">
-        <div class="brand-cluster">
-          <div class="brand-kicker" id="hud-term">Week 9 · Fall Term</div>
-          <h1 class="brand-title">CampusPilot</h1>
-          <div class="brand-sub" id="hud-student">Maya Lin · Interactive 3D Study Desk</div>
+  <header class="site-nav">
+    <div class="nav-inner">
+      <a href="/" class="wordmark">
+        <span class="wordmark-dot"></span>
+        <span>CampusPilot</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#pillars">Features</a>
+        <a href="#workflow">How it works</a>
+        <a href="#architecture">Stack</a>
+        <a href="web/index.html" class="btn-nav">Open 3D Desk</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="page-layer">
+    <!-- Hero Section -->
+    <section class="hero">
+      <div class="hero-copy card-3d">
+        <div class="kicker">3D ACADEMIC PLANNER &amp; ADAPTIVE AGENT</div>
+        <h1 class="hero-title">A calm study desk that replans when your day breaks.</h1>
+        <p class="hero-lead">
+          CampusPilot turns scattered coursework, fixed lectures, and shifting energy into a realistic
+          five-day plan—built on an interactive 3D desk with an AI replanner that adapts cleanly
+          when life gets in the way.
+        </p>
+        <div class="hero-actions">
+          <a href="web/index.html" class="btn-primary">Launch 3D Study Desk</a>
+          <a href="#workflow" class="btn-secondary">See how replanning works</a>
         </div>
-
-        <div class="hud-controls">
-          <div class="pill-group" role="group" aria-label="Camera views">
-            <button class="pill-btn is-active" data-cam="overview">Desk</button>
-            <button class="pill-btn" data-cam="today">Today</button>
-            <button class="pill-btn" data-cam="board">5-Day Board</button>
-            <button class="pill-btn" data-cam="top">Top Plan</button>
-          </div>
-
-          <button id="btn-lighting" class="pill-btn" title="Toggle studio daylight vs warm desk lamp">
-            Daylight
-          </button>
-
-          <a href="/api/export.ics" class="pill-btn pill-link" download="campuspilot-study-plan.ics">
-            Export .ics
-          </a>
-        </div>
-      </header>
-
-      <!-- Bottom-Left Selected 3D Block Inspector + Hint -->
-      <div class="stage-hud-bottom">
-        <div id="block-inspector" class="inspector-card is-hidden">
-          <div class="inspector-top">
-            <span id="insp-time" class="mono-meta"></span>
-            <div class="inspector-top-right">
-              <span id="insp-course" class="course-pill"></span>
-              <button id="insp-close" class="insp-close-btn" type="button" aria-label="Close inspector">&times;</button>
-            </div>
-          </div>
-          <div id="insp-title" class="inspector-title"></div>
-          <div id="insp-rationale" class="inspector-rationale"></div>
-          <div id="insp-actions" class="inspector-actions"></div>
-        </div>
-
-        <div class="stage-hint">
-          Drag to orbit · Scroll to zoom · Tap any 3D card to inspect
-        </div>
-
-        <div class="zoom-controls" aria-label="Desk zoom controls">
-          <button id="btn-expand-stage" class="zoom-btn mobile-only-btn" type="button" title="Expand 3D desk">Expand</button>
-          <button id="btn-zoom-in" class="zoom-btn" type="button" title="Zoom in">+</button>
-          <button id="btn-zoom-reset" class="zoom-btn" type="button" title="Reset camera">Reset</button>
-          <button id="btn-zoom-out" class="zoom-btn" type="button" title="Zoom out">&minus;</button>
+        <div class="hero-meta">
+          <span>Interactive Three.js 3D Desk</span>
+          <span>&bull;</span>
+          <span>Tool-calling replanner</span>
+          <span>&bull;</span>
+          <span>.ics Calendar export</span>
         </div>
       </div>
 
-      <div id="toast" class="toast is-hidden" role="status" aria-live="polite"></div>
-    </main>
-
-    <!-- Right: Editorial Paper & Ink Planner Drawer -->
-    <aside class="drawer-pane">
-      <div class="drawer-kpis" id="drawer-kpis"></div>
-
-      <nav class="drawer-tabs" role="tablist">
-        <button class="tab-btn is-active" data-tab="today">Today</button>
-        <button class="tab-btn" data-tab="tasks">Tasks</button>
-        <button class="tab-btn" data-tab="copilot">Copilot</button>
-        <button class="tab-btn" data-tab="setup">Setup</button>
-      </nav>
-
-      <div id="warning-banner" class="warning-banner is-hidden"></div>
-
-      <!-- TAB: TODAY -->
-      <section id="tab-today" class="tab-panel is-active">
-        <div class="panel-head">
+      <!-- Interactive Live 3D Trigger & Agenda Card -->
+      <div class="hero-preview card-3d" data-tilt="true" aria-label="Interactive 3D schedule preview">
+        <div class="preview-header">
           <div>
-            <h2 class="serif-h2" id="today-heading">Today's Agenda</h2>
-            <div class="mono-meta" id="today-meta"></div>
+            <div class="mono-label">LIVE 3D DESK CONTROL</div>
+            <div class="preview-title">Adaptive Agenda</div>
           </div>
-          <button id="btn-rebuild" class="btn-secondary">Rebuild Plan</button>
-        </div>
-        <div id="today-blocks-list" class="stack-list"></div>
-      </section>
-
-      <!-- TAB: TASKS -->
-      <section id="tab-tasks" class="tab-panel">
-        <div class="panel-head">
-          <div>
-            <h2 class="serif-h2">Tasks & Deadlines</h2>
-            <div class="mono-meta" id="tasks-meta">Ranked by urgency & priority</div>
-          </div>
-          <button id="btn-toggle-add" class="btn-primary">+ Add Task</button>
-        </div>
-
-        <form id="add-task-form" class="card-form is-hidden">
-          <div class="field">
-            <label for="f-title">Task title</label>
-            <input id="f-title" type="text" placeholder="e.g., Graph coloring proof write-up" required />
-          </div>
-          <div class="field-row">
-            <div class="field">
-              <label for="f-course">Course</label>
-              <input id="f-course" type="text" value="CS 301" />
-            </div>
-            <div class="field">
-              <label for="f-due">Due date</label>
-              <input id="f-due" type="date" />
-            </div>
-          </div>
-          <div class="field-row three">
-            <div class="field">
-              <label for="f-mins">Minutes</label>
-              <input id="f-mins" type="number" min="15" max="480" step="15" value="60" />
-            </div>
-            <div class="field">
-              <label for="f-prio">Priority</label>
-              <select id="f-prio">
-                <option value="Urgent">Urgent</option>
-                <option value="High">High</option>
-                <option value="Normal" selected>Normal</option>
-                <option value="Low">Low</option>
-              </select>
-            </div>
-            <div class="field">
-              <label for="f-energy">Energy</label>
-              <select id="f-energy">
-                <option value="Deep">Deep</option>
-                <option value="Medium" selected>Medium</option>
-                <option value="Light">Light</option>
-              </select>
-            </div>
-          </div>
-          <div class="field">
-            <label for="f-notes">Short note</label>
-            <input id="f-notes" type="text" placeholder="Optional chapter or context" />
-          </div>
-          <div class="form-actions">
-            <button type="button" id="btn-cancel-add" class="btn-secondary">Cancel</button>
-            <button type="submit" class="btn-primary">Save & Schedule</button>
-          </div>
-        </form>
-
-        <div class="filter-bar">
-          <select id="filter-status">
-            <option value="Active">Active</option>
-            <option value="Todo">Todo</option>
-            <option value="In Progress">In Progress</option>
-            <option value="Done">Done</option>
-            <option value="All">All</option>
-          </select>
-          <select id="filter-course">
-            <option value="All">All Courses</option>
-          </select>
-        </div>
-
-        <div id="tasks-list" class="stack-list"></div>
-      </section>
-
-      <!-- TAB: COPILOT -->
-      <section id="tab-copilot" class="tab-panel">
-        <div class="panel-head">
-          <div>
-            <h2 class="serif-h2">Adaptive Copilot</h2>
-            <div class="mono-meta" id="engine-badge">Engine · Local Heuristic</div>
-          </div>
-        </div>
-
-        <div class="scenario-grid">
-          <button class="scenario-btn" data-prompt="I fell behind and lost 2 hours earlier today. Replan my day realistically.">
-            Fell behind 2h
-          </button>
-          <button class="scenario-btn" data-prompt="I'm low energy today. Keep lighter tasks today and push heavy work to tomorrow.">
-            Low energy today
-          </button>
-          <button class="scenario-btn" data-prompt="Prioritize CS 301 across my upcoming blocks and rebuild the 5-day schedule.">
-            Focus CS 301
+          <button id="demo-replan-btn" class="preview-toggle" type="button">
+            Simulate: Fell behind 2h
           </button>
         </div>
 
-        <form id="copilot-form" class="card-form">
-          <div class="field">
-            <label for="copilot-input">Tell CampusPilot what changed</label>
-            <textarea
-              id="copilot-input"
-              rows="3"
-              placeholder="e.g., Free after 16:00 today — finished Chapter 4 reading, add a 45m MATH 240 quiz due tomorrow."
-            ></textarea>
-          </div>
-          <button type="submit" id="btn-run-agent" class="btn-primary full-width">
-            Run Agent & Replan Desk
-          </button>
-        </form>
-
-        <div class="section-subhead">
-          <span>Tool Execution Ledger</span>
-          <span class="mono-meta" id="logs-count">0 runs</span>
+        <div id="preview-status" class="preview-status">
+          Watch the 3D blocks behind this card shift when you simulate a delay.
         </div>
-        <div id="agent-logs-list" class="stack-list"></div>
-      </section>
 
-      <!-- TAB: SETUP -->
-      <section id="tab-setup" class="tab-panel">
-        <div class="panel-head">
+        <div id="preview-blocks" class="preview-list">
+          <div class="p-block is-class">
+            <span class="p-time">10:00 – 11:15</span>
+            <span class="p-course stone">CS 301</span>
+            <div class="p-name">CS 301 Lecture</div>
+          </div>
+          <div class="p-block" style="border-left-color:#A8442E;">
+            <span class="p-time">11:35 – 12:20</span>
+            <span class="p-course terra">COGS 210</span>
+            <div class="p-name">Read Chapter 4 Summary</div>
+          </div>
+          <div class="p-block" style="border-left-color:#2F4F6F;">
+            <span class="p-time">13:30 – 14:20</span>
+            <span class="p-course cobalt">CS 301</span>
+            <div class="p-name">Graph Shortest-Path Lab</div>
+          </div>
+          <div class="p-block" style="border-left-color:#2D5A43;">
+            <span class="p-time">14:40 – 15:30</span>
+            <span class="p-course sage">MATH 240</span>
+            <div class="p-name">Linear Algebra Sheet 6</div>
+          </div>
+        </div>
+
+        <div class="preview-footer">
+          <span class="mono-label" id="preview-ledger">replan_schedule(energy="Normal")</span>
+          <a href="web/index.html" class="text-link">Open Full 3D Studio &rarr;</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Three Pillars (3D tilt cards) -->
+    <section id="pillars" class="section-band">
+      <div class="section-head card-3d-inline">
+        <div class="kicker">SPATIAL PLANNING · REAL SEMESTERS</div>
+        <h2 class="section-title">Scroll through your week in full 3D depth.</h2>
+      </div>
+
+      <div class="pillar-grid">
+        <article class="pillar-card card-3d" data-tilt="true">
+          <div class="mono-label">01 / CONSTRAINT ENGINE</div>
+          <h3>Plans around actual classes</h3>
+          <p>
+            Fixed lectures and labs stay locked on your weekly grid while study blocks fill genuine
+            free windows with built-in breaks and a daily workload cap.
+          </p>
+        </article>
+
+        <article class="pillar-card card-3d" data-tilt="true">
+          <div class="mono-label">02 / TOOL-CALLING COPILOT</div>
+          <h3>Rebuilds when plans slip</h3>
+          <p>
+            Tell CampusPilot you lost two hours, feel low energy, or got a surprise quiz. It runs
+            deterministic tools to reprioritize and logs every change transparently.
+          </p>
+        </article>
+
+        <article class="pillar-card card-3d" data-tilt="true">
+          <div class="mono-label">03 / TACTILE 3D STUDIO</div>
+          <h3>Stepped cards &amp; upright tasks</h3>
+          <p>
+            Inspect stepped course blocks and upright 3D task cards on a warm walnut desk, check
+            progress off on mobile or desktop, and export to <code>.ics</code>.
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <!-- How Replanning Works -->
+    <section id="workflow" class="section-band">
+      <div class="section-head card-3d-inline">
+        <div class="kicker">HOW IT WORKS</div>
+        <h2 class="section-title">Three calm steps from backlog to balanced week.</h2>
+      </div>
+
+      <div class="steps-grid">
+        <div class="step-item card-3d" data-tilt="true">
+          <div class="step-num">1</div>
           <div>
-            <h2 class="serif-h2">Profile & Constraints</h2>
-            <div class="mono-meta">Saved to local SQLite</div>
+            <h4>Score deadlines &amp; energy</h4>
+            <p>
+              Every assignment is ranked transparently by days remaining, priority, work already in
+              progress, and cognitive load (<code>Deep</code>, <code>Medium</code>, <code>Light</code>).
+            </p>
           </div>
         </div>
-
-        <form id="profile-form" class="card-form">
-          <div class="field-row">
-            <div class="field">
-              <label for="p-name">Student name</label>
-              <input id="p-name" type="text" />
-            </div>
-            <div class="field">
-              <label for="p-term">Term label</label>
-              <input id="p-term" type="text" />
-            </div>
-          </div>
-          <div class="field-row three">
-            <div class="field">
-              <label for="p-cap">Daily cap (m)</label>
-              <input id="p-cap" type="number" min="60" max="600" step="30" />
-            </div>
-            <div class="field">
-              <label for="p-sess">Block (m)</label>
-              <input id="p-sess" type="number" min="25" max="90" step="5" />
-            </div>
-            <div class="field">
-              <label for="p-break">Break (m)</label>
-              <input id="p-break" type="number" min="5" max="30" step="5" />
-            </div>
-          </div>
-          <div class="field-row three">
-            <div class="field">
-              <label for="p-window">Peak focus</label>
-              <select id="p-window">
-                <option value="Morning">Morning</option>
-                <option value="Afternoon">Afternoon</option>
-                <option value="Evening">Evening</option>
-                <option value="Balanced">Balanced</option>
-              </select>
-            </div>
-            <div class="field">
-              <label for="p-start">Day start</label>
-              <input id="p-start" type="text" />
-            </div>
-            <div class="field">
-              <label for="p-end">Day end</label>
-              <input id="p-end" type="text" />
-            </div>
-          </div>
-          <button type="submit" class="btn-primary full-width">Save Preferences & Replan</button>
-        </form>
-
-        <div class="card-form">
-          <div class="field">
-            <label for="gemini-key">Optional Gemini API Key (session only)</label>
-            <input id="gemini-key" type="password" placeholder="Leave blank for local heuristic engine" />
+        <div class="step-item card-3d" data-tilt="true">
+          <div class="step-num">2</div>
+          <div>
+            <h4>Slice into focus sessions</h4>
+            <p>
+              Large labs split cleanly into 50-minute focus blocks with 20-minute recovery gaps—never
+              packing an unrealistic cram schedule.
+            </p>
           </div>
         </div>
-
-        <div class="section-subhead">
-          <span>Demo Controls</span>
+        <div class="step-item card-3d" data-tilt="true">
+          <div class="step-num">3</div>
+          <div>
+            <h4>Adapt via Gemini or local fallback</h4>
+            <p>
+              With a Gemini key, the agent calls tools natively; offline, a deterministic router
+              handles disruptions with identical reliability.
+            </p>
+          </div>
         </div>
-        <button id="btn-reset-demo" class="btn-secondary full-width">Reset to Demo Semester</button>
-      </section>
-    </aside>
-  </div>
+      </div>
+    </section>
 
-  <script type="module" src="web/app.js"></script>
+    <!-- Technical Architecture & Launch -->
+    <section id="architecture" class="section-band">
+      <div class="arch-box card-3d" data-tilt="true">
+        <div>
+          <div class="kicker">READY FOR CLOUD SYNC &amp; DEMO</div>
+          <h2 class="section-title">Modular Python backend, WebGL 3D desk, Supabase-ready.</h2>
+          <p class="arch-copy">
+            Powered by standard-library Python HTTP serving, SQLite persistence ready to connect to
+            Supabase Postgres, deterministic scheduling, and a local vendored Three.js 3D engine.
+          </p>
+          <div class="hero-actions" style="margin-top:1.15rem;">
+            <a href="web/index.html" class="btn-primary">Enter CampusPilot 3D Desk</a>
+          </div>
+        </div>
+        <div class="arch-tags">
+          <span class="tag-chip">Python 3 · core/scheduler.py</span>
+          <span class="tag-chip">Gemini Tool-Calling + Fallback</span>
+          <span class="tag-chip">SQLite · Supabase-ready</span>
+          <span class="tag-chip">Three.js 3D Desk Studio</span>
+          <span class="tag-chip">RFC 5545 .ics Export</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span>CampusPilot · Paper &amp; Ink 3D Studio</span>
+      <div class="footer-links">
+        <a href="web/index.html">Open 3D Studio</a>
+        <a href="/api/export.ics" download="campuspilot-study-plan.ics">Download Sample .ics</a>
+      </div>
+    </div>
+  </footer>
+
+  <script type="module">
+    import { Landing3DScene } from "./web/landing3d.js";
+
+    const bgWrap = document.getElementById("landing-3d-bg");
+    let scene3d = null;
+    try {
+      scene3d = new Landing3DScene(bgWrap);
+    } catch (_) {
+      bgWrap.style.display = "none";
+    }
+
+    // Interactive 3D tilt on cards
+    if (window.matchMedia("(hover: hover)").matches) {
+      document.querySelectorAll('[data-tilt="true"]').forEach((card) => {
+        card.addEventListener("pointermove", (e) => {
+          const rect = card.getBoundingClientRect();
+          const x = (e.clientX - rect.left) / rect.width - 0.5;
+          const y = (e.clientY - rect.top) / rect.height - 0.5;
+          card.style.transform = `perspective(900px) rotateX(${(-y * 5).toFixed(2)}deg) rotateY(${(x * 5).toFixed(2)}deg) translateY(-2px)`;
+        });
+        card.addEventListener("pointerleave", () => {
+          card.style.transform = "";
+        });
+      });
+    }
+
+    // Interactive Live Replan simulation (syncs 2D preview AND 3D blocks!)
+    const btn = document.getElementById("demo-replan-btn");
+    const statusEl = document.getElementById("preview-status");
+    const listEl = document.getElementById("preview-blocks");
+    const ledgerEl = document.getElementById("preview-ledger");
+    let disrupted = false;
+
+    const normalHtml = listEl.innerHTML;
+    const disruptedHtml = `
+      <div class="p-block is-class">
+        <span class="p-time">10:00 – 11:15</span>
+        <span class="p-course stone">CS 301</span>
+        <div class="p-name">CS 301 Lecture</div>
+      </div>
+      <div class="p-block" style="border-left-color:#A8442E;">
+        <span class="p-time">14:00 – 14:45</span>
+        <span class="p-course terra">COGS 210</span>
+        <div class="p-name">Read Chapter 4 Summary</div>
+      </div>
+      <div class="p-block" style="border-left-color:#2F4F6F;">
+        <span class="p-time">15:05 – 15:55</span>
+        <span class="p-course cobalt">CS 301</span>
+        <div class="p-name">Graph Shortest-Path Lab</div>
+      </div>
+      <div class="p-block is-shifted">
+        <span class="p-time">Tomorrow · 09:00</span>
+        <span class="p-course sage">MATH 240</span>
+        <div class="p-name">Linear Algebra Sheet 6 (Moved cleanly)</div>
+      </div>
+    `;
+
+    btn.addEventListener("click", () => {
+      disrupted = !disrupted;
+      scene3d?.setDisrupted(disrupted);
+      if (disrupted) {
+        btn.textContent = "Reset 3D preview";
+        btn.classList.add("is-active");
+        statusEl.textContent = "3D blocks shifted: kept urgent today, moved Math to tomorrow.";
+        listEl.innerHTML = disruptedHtml;
+        ledgerEl.textContent = 'replan_schedule(available_from_today="14:00")';
+      } else {
+        btn.textContent = "Simulate: Fell behind 2h";
+        btn.classList.remove("is-active");
+        statusEl.textContent = "Watch the 3D blocks behind this card shift when you simulate a delay.";
+        listEl.innerHTML = normalHtml;
+        ledgerEl.textContent = 'replan_schedule(energy="Normal")';
+      }
+    });
+  </script>
 </body>
 </html>

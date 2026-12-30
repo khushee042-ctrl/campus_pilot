@@ -128,10 +128,12 @@ class CampusPilotAgent:
     def __init__(
         self,
         db_path: Path | str | None = None,
+        user_id: str = "local",
         api_key: str | None = None,
         model: str | None = None,
     ) -> None:
         self.db_path = db_path
+        self.user_id = user_id
         self.api_key = (api_key or os.getenv("GEMINI_API_KEY") or "").strip()
         self.model = (model or os.getenv("GEMINI_MODEL") or "gemini-2.5-flash").strip()
 
@@ -153,7 +155,7 @@ class CampusPilotAgent:
                     user_prompt=prompt,
                     summary=gemini_resp.summary,
                     tool_calls=gemini_resp.tool_calls,
-                    db_path=self.db_path,
+                    db_path=self.db_path, user_id=self.user_id,
                 )
                 return gemini_resp
 
@@ -163,7 +165,7 @@ class CampusPilotAgent:
             user_prompt=prompt,
             summary=fallback_resp.summary,
             tool_calls=fallback_resp.tool_calls,
-            db_path=self.db_path,
+            db_path=self.db_path, user_id=self.user_id,
         )
         return fallback_resp
 
@@ -177,7 +179,7 @@ class CampusPilotAgent:
 
         def get_tasks_summary(status_filter: str = "Active") -> str:
             """List current tasks for the student."""
-            tasks = storage.list_tasks(status_filter=status_filter, db_path=self.db_path)
+            tasks = storage.list_tasks(status_filter=status_filter, db_path=self.db_path, user_id=self.user_id)
             lines = [
                 f"[#{t.id}] {t.course} | {t.title} | due {t.due_date} | {t.remaining_minutes}m left | {t.priority} | {t.energy} | {t.status}"
                 for t in tasks
@@ -224,7 +226,7 @@ class CampusPilotAgent:
                     status="Todo",
                     notes=notes,
                 ),
-                db_path=self.db_path,
+                db_path=self.db_path, user_id=self.user_id,
             )
             result = f"Added task #{task_id}: '{title}' ({course.upper()}) due {clean_due}, {est}m."
             trace.append(
@@ -245,7 +247,7 @@ class CampusPilotAgent:
         def mark_task_done(task_query: str) -> str:
             """Mark a task as Done by numeric ID or partial title match."""
             task = _find_matching_task(
-                storage.list_tasks(status_filter="Active", db_path=self.db_path),
+                storage.list_tasks(status_filter="Active", db_path=self.db_path, user_id=self.user_id),
                 task_query,
             )
             if not task or task.id is None:
@@ -253,7 +255,7 @@ class CampusPilotAgent:
                 trace.append({"tool": "mark_task_done", "args": {"task_query": task_query}, "result": result})
                 return result
 
-            storage.update_task_status(task.id, "Done", db_path=self.db_path)
+            storage.update_task_status(task.id, "Done", db_path=self.db_path, user_id=self.user_id)
             result = f"Marked '{task.title}' ({task.course}) as Done."
             trace.append({"tool": "mark_task_done", "args": {"task_id": task.id}, "result": result})
             return result
@@ -261,7 +263,7 @@ class CampusPilotAgent:
         def defer_task_deadline(task_query: str, extra_days: int = 1) -> str:
             """Push an active task's due date forward by a number of days."""
             task = _find_matching_task(
-                storage.list_tasks(status_filter="Active", db_path=self.db_path),
+                storage.list_tasks(status_filter="Active", db_path=self.db_path, user_id=self.user_id),
                 task_query,
             )
             if not task or task.id is None:
@@ -270,7 +272,7 @@ class CampusPilotAgent:
                 return result
 
             days_delta = max(1, min(14, int(extra_days)))
-            new_due = storage.defer_task(task.id, extra_days=days_delta, db_path=self.db_path)
+            new_due = storage.defer_task(task.id, extra_days=days_delta, db_path=self.db_path, user_id=self.user_id)
             result = f"Moved '{task.title}' deadline to {new_due}."
             trace.append(
                 {
@@ -289,8 +291,8 @@ class CampusPilotAgent:
             focus_course: str = "",
         ) -> str:
             """Rebuild the multi-day study schedule around classes and constraints."""
-            profile = storage.get_profile(db_path=self.db_path)
-            tasks = storage.list_tasks(db_path=self.db_path)
+            profile = storage.get_profile(db_path=self.db_path, user_id=self.user_id)
+            tasks = storage.list_tasks(db_path=self.db_path, user_id=self.user_id)
             clean_energy = "Low" if energy_mode.strip().lower() == "low" else "Normal"
             blocks, sched_warnings = generate_schedule(
                 tasks=tasks,
@@ -301,7 +303,7 @@ class CampusPilotAgent:
                 energy_mode=clean_energy,
                 focus_course=focus_course or None,
             )
-            storage.replace_schedule_blocks(blocks, db_path=self.db_path)
+            storage.replace_schedule_blocks(blocks, db_path=self.db_path, user_id=self.user_id)
             warnings.extend(sched_warnings)
 
             study_count = len([b for b in blocks if b.block_type == "Study"])
@@ -344,7 +346,7 @@ class CampusPilotAgent:
         warnings: list[str],
     ) -> AgentResponse | None:
         """Attempt tool-calling with Gemini via SDK or stdlib REST API."""
-        profile = storage.get_profile(db_path=self.db_path)
+        profile = storage.get_profile(db_path=self.db_path, user_id=self.user_id)
         system_instruction = (
             "You are CampusPilot, a calm, pragmatic academic planning assistant for a university student.\n"
             f"Today's date is {today.isoformat()} ({today.strftime('%A')}).\n"
@@ -474,8 +476,8 @@ class CampusPilotAgent:
         """Deterministic natural-language router so the agent works offline/without an API key."""
         text = prompt.strip()
         lower = text.lower()
-        profile = storage.get_profile(db_path=self.db_path)
-        active_tasks = storage.list_tasks(status_filter="Active", db_path=self.db_path)
+        profile = storage.get_profile(db_path=self.db_path, user_id=self.user_id)
+        active_tasks = storage.list_tasks(status_filter="Active", db_path=self.db_path, user_id=self.user_id)
 
         tools["get_tasks_summary"]("Active")
 

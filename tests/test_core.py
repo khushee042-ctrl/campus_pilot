@@ -164,6 +164,16 @@ class CampusPilotCoreTests(unittest.TestCase):
                 html = resp.read().decode("utf-8")
                 self.assertEqual(resp.status, 200)
                 self.assertIn("CampusPilot", html)
+                self.assertIn("/landing3d.js", html)
+
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/studio") as resp:
+                studio_html = resp.read().decode("utf-8")
+                self.assertEqual(resp.status, 200)
+                self.assertIn("Interactive 3D Study Desk", studio_html)
+
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/landing3d.js") as resp:
+                self.assertEqual(resp.status, 200)
+                self.assertIn("javascript", resp.headers.get("Content-Type", ""))
 
             with urllib.request.urlopen(f"http://127.0.0.1:{port}/vendor/three.module.min.js") as resp:
                 self.assertEqual(resp.status, 200)

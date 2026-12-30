@@ -60,3 +60,34 @@ streamlit run app.py
 ```bash
 python3 -m unittest discover -s tests -v
 ```
+
+---
+
+## Database: Supabase (optional) + per-user isolation
+
+Every visitor gets an anonymous per-browser UUID (stored in `localStorage`,
+sent as the `X-CampusPilot-User` header). All tasks, schedule blocks, profile
+and agent logs are scoped to that user — one student's plan never shows up for
+another student. This works on both database backends:
+
+- **SQLite (default, zero setup):** local file, used automatically when no
+  Supabase env vars are set. Fine for local runs and demos.
+- **Supabase (Postgres):** persistent cloud database, recommended for the
+  deployed site (Render's free disk resets on redeploy).
+
+### Enable Supabase
+
+1. Create a free project at [supabase.com](https://supabase.com).
+2. In the Supabase dashboard open **SQL Editor**, paste the contents of
+   `supabase/schema.sql`, and click **Run** (creates `cp_tasks`,
+   `cp_schedule_blocks`, `cp_profiles`, `cp_agent_logs` with RLS enabled).
+3. In **Project Settings → API**, copy the **Project URL** and the
+   **service_role** key.
+4. Set them as environment variables — locally in `.env`, on Render in the
+   service's **Environment** tab:
+   - `SUPABASE_URL` = the Project URL
+   - `SUPABASE_SERVICE_ROLE_KEY` = the service_role key (server-side only —
+     never commit it or paste it in chat)
+5. Redeploy / restart. `GET /api/state` reports `"database": "supabase"`.
+   If Supabase is ever unreachable, the server falls back to SQLite so the
+   demo keeps running.

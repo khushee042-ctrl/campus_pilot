@@ -1,4 +1,9 @@
-"""Zero-dependency Python stdlib HTTP server for the CampusPilot 3D Web Studio."""
+"""Zero-dependency Python stdlib HTTP server for the CampusPilot 3D Web Studio.
+
+Per-user isolation: the frontend sends an anonymous per-browser UUID in the
+``X-CampusPilot-User`` header (``?u=`` query param for the .ics download link);
+all data is scoped to that user in Supabase (when configured) or SQLite.
+"""
 
 from __future__ import annotations
 
@@ -7,6 +12,7 @@ import gzip
 import json
 import mimetypes
 import os
+import re
 import socket
 from dataclasses import asdict
 from datetime import date, timedelta
@@ -14,7 +20,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 from core import storage
 from core.agent import CampusPilotAgent
@@ -30,13 +36,14 @@ def build_state_payload(
     db_path: Path | str | None = None,
     warnings: list[str] | None = None,
     reference_date: date | None = None,
+    user_id: str = storage.DEFAULT_USER_ID,
 ) -> dict[str, Any]:
-    """Assemble the complete CampusPilot workspace state for the 3D web frontend."""
+    """Assemble one user's CampusPilot workspace state for the 3D web frontend."""
     today = reference_date or date.today()
-    profile = storage.get_profile(db_path=db_path)
-    tasks = storage.list_tasks(db_path=db_path)
-    blocks = storage.list_schedule_blocks(db_path=db_path)
-    logs = storage.list_agent_logs(limit=6, db_path=db_path)
+    profile = storage.get_profile(db_path=db_path, user_id=user_id)
+    tasks = storage.list_tasks(db_path=db_path, user_id=user_id)
+    blocks = storage.list_schedule_blocks(db_path=db_path, user_id=user_id)
+    logs = storage.list_agent_logs(limit=6, db_path=db_path, user_id=user_id)
 
     enriched_tasks = []
     for t in tasks:
@@ -70,6 +77,7 @@ def build_state_payload(
         "agent_logs": [asdict(log) for log in logs],
         "warnings": warnings or [],
         "gemini_env_configured": bool(os.getenv("GEMINI_API_KEY", "").strip()),
+        "database": "supabase" if storage.supabase_backend.is_configured() else "sqlite",
     }
 
 
@@ -77,6 +85,15 @@ class CampusPilotHandler(BaseHTTPRequestHandler):
     """Serves static 3D web assets and JSON API endpoints backed by SQLite."""
 
     db_path: Path | str | None = None
+
+    def _user_id(self) -> str:
+        """Anonymous per-browser user id from header (or ?u= for download links)."""
+        raw = self.headers.get("X-CampusPilot-User", "").strip()
+        if not raw:
+            raw = parse_qs(urlparse(self.path).query).get("u", [""])[0].strip()
+        if re.fullmatch(r"[A-Za-z0-9-]{8,64}", raw):
+            return raw
+        return storage.DEFAULT_USER_ID
 
     def log_message(self, format: str, *args: Any) -> None:
         return  # Keep console clean during demos
@@ -122,12 +139,16 @@ class CampusPilotHandler(BaseHTTPRequestHandler):
         path = parsed.path
 
         if path == "/api/state":
-            self._send_json(build_state_payload(db_path=self.db_path))
+            user_id = self._user_id()
+            storage.ensure_user_seeded(user_id=user_id, db_path=self.db_path)
+            self._send_json(build_state_payload(db_path=self.db_path, user_id=user_id))
             return
 
         if path == "/api/export.ics":
-            profile = storage.get_profile(db_path=self.db_path)
-            blocks = storage.list_schedule_blocks(db_path=self.db_path)
+            user_id = self._user_id()
+            storage.ensure_user_seeded(user_id=user_id, db_path=self.db_path)
+            profile = storage.get_profile(db_path=self.db_path, user_id=user_id)
+            blocks = storage.list_schedule_blocks(db_path=self.db_path, user_id=user_id)
             ics = schedule_to_ics(blocks, calendar_name=f"CampusPilot ({profile.student_name})")
             raw = ics.encode("utf-8")
             self.send_response(HTTPStatus.OK)
@@ -139,7 +160,12 @@ class CampusPilotHandler(BaseHTTPRequestHandler):
             return
 
         # Serve static files from web/
-        rel = "index.html" if path in ("/", "") else path.lstrip("/")
+        if path in ("/", "", "/landing"):
+            rel = "landing.html"
+        elif path in ("/studio", "/app"):
+            rel = "index.html"
+        else:
+            rel = path.lstrip("/")
         target = (WEB_DIR / rel).resolve()
         if not str(target).startswith(str(WEB_DIR.resolve())) or not target.is_file():
             self.send_error(HTTPStatus.NOT_FOUND, "Not found")
@@ -169,6 +195,8 @@ class CampusPilotHandler(BaseHTTPRequestHandler):
             return
 
         today = date.today()
+        user_id = self._user_id()
+        storage.ensure_user_seeded(user_id=user_id, db_path=self.db_path)
 
         if path == "/api/tasks":
             title = str(body.get("title", "")).strip()
@@ -190,52 +218,52 @@ class CampusPilotHandler(BaseHTTPRequestHandler):
                     status="Todo",
                     notes=str(body.get("notes") or "").strip(),
                 ),
-                db_path=self.db_path,
+                db_path=self.db_path, user_id=user_id,
             )
             warnings: list[str] = []
             if body.get("auto_replan", True):
-                profile = storage.get_profile(db_path=self.db_path)
-                blocks, warnings = generate_schedule(storage.list_tasks(db_path=self.db_path), profile, start_date=today, days=5)
-                storage.replace_schedule_blocks(blocks, db_path=self.db_path)
-            self._send_json(build_state_payload(db_path=self.db_path, warnings=warnings))
+                profile = storage.get_profile(db_path=self.db_path, user_id=user_id)
+                blocks, warnings = generate_schedule(storage.list_tasks(db_path=self.db_path, user_id=user_id), profile, start_date=today, days=5)
+                storage.replace_schedule_blocks(blocks, db_path=self.db_path, user_id=user_id)
+            self._send_json(build_state_payload(db_path=self.db_path, user_id=user_id, warnings=warnings))
             return
 
         if path == "/api/tasks/status":
             task_id = int(body["task_id"])
             status = str(body["status"])
-            storage.update_task_status(task_id, status, db_path=self.db_path)
-            self._send_json(build_state_payload(db_path=self.db_path))
+            storage.update_task_status(task_id, status, db_path=self.db_path, user_id=user_id)
+            self._send_json(build_state_payload(db_path=self.db_path, user_id=user_id))
             return
 
         if path == "/api/tasks/defer":
             task_id = int(body["task_id"])
             extra = int(body.get("extra_days", 1))
-            storage.defer_task(task_id, extra_days=extra, db_path=self.db_path)
-            profile = storage.get_profile(db_path=self.db_path)
-            blocks, warnings = generate_schedule(storage.list_tasks(db_path=self.db_path), profile, start_date=today, days=5)
-            storage.replace_schedule_blocks(blocks, db_path=self.db_path)
-            self._send_json(build_state_payload(db_path=self.db_path, warnings=warnings))
+            storage.defer_task(task_id, extra_days=extra, db_path=self.db_path, user_id=user_id)
+            profile = storage.get_profile(db_path=self.db_path, user_id=user_id)
+            blocks, warnings = generate_schedule(storage.list_tasks(db_path=self.db_path, user_id=user_id), profile, start_date=today, days=5)
+            storage.replace_schedule_blocks(blocks, db_path=self.db_path, user_id=user_id)
+            self._send_json(build_state_payload(db_path=self.db_path, user_id=user_id, warnings=warnings))
             return
 
         if path == "/api/tasks/delete":
             task_id = int(body["task_id"])
-            storage.delete_task(task_id, db_path=self.db_path)
-            self._send_json(build_state_payload(db_path=self.db_path))
+            storage.delete_task(task_id, db_path=self.db_path, user_id=user_id)
+            self._send_json(build_state_payload(db_path=self.db_path, user_id=user_id))
             return
 
         if path == "/api/blocks/status":
             block_id = int(body["block_id"])
             status = str(body["status"])
-            storage.update_block_status(block_id, status, db_path=self.db_path)
-            self._send_json(build_state_payload(db_path=self.db_path))
+            storage.update_block_status(block_id, status, db_path=self.db_path, user_id=user_id)
+            self._send_json(build_state_payload(db_path=self.db_path, user_id=user_id))
             return
 
         if path == "/api/replan":
-            profile = storage.get_profile(db_path=self.db_path)
-            tasks = storage.list_tasks(db_path=self.db_path)
+            profile = storage.get_profile(db_path=self.db_path, user_id=user_id)
+            tasks = storage.list_tasks(db_path=self.db_path, user_id=user_id)
             blocks, warnings = generate_schedule(tasks, profile, start_date=today, days=5)
-            storage.replace_schedule_blocks(blocks, db_path=self.db_path)
-            self._send_json(build_state_payload(db_path=self.db_path, warnings=warnings))
+            storage.replace_schedule_blocks(blocks, db_path=self.db_path, user_id=user_id)
+            self._send_json(build_state_payload(db_path=self.db_path, user_id=user_id, warnings=warnings))
             return
 
         if path == "/api/agent":
@@ -244,15 +272,15 @@ class CampusPilotHandler(BaseHTTPRequestHandler):
                 self._send_json({"error": "Prompt is required"}, status=HTTPStatus.BAD_REQUEST)
                 return
             api_key = str(body.get("api_key") or "").strip() or None
-            agent = CampusPilotAgent(db_path=self.db_path, api_key=api_key)
+            agent = CampusPilotAgent(db_path=self.db_path, user_id=user_id, api_key=api_key)
             resp = agent.run(prompt, reference_date=today)
-            payload = build_state_payload(db_path=self.db_path, warnings=resp.warnings)
+            payload = build_state_payload(db_path=self.db_path, user_id=user_id, warnings=resp.warnings)
             payload["last_agent_response"] = asdict(resp)
             self._send_json(payload)
             return
 
         if path == "/api/profile":
-            profile = storage.get_profile(db_path=self.db_path)
+            profile = storage.get_profile(db_path=self.db_path, user_id=user_id)
             profile.student_name = str(body.get("student_name") or profile.student_name).strip()
             profile.term_name = str(body.get("term_name") or profile.term_name).strip()
             profile.daily_study_cap_minutes = int(body.get("daily_study_cap_minutes", profile.daily_study_cap_minutes))
@@ -265,17 +293,17 @@ class CampusPilotHandler(BaseHTTPRequestHandler):
                 profile.fixed_commitments = [
                     FixedCommitment.from_dict(item) for item in body["fixed_commitments"]
                 ]
-            storage.save_profile(profile, db_path=self.db_path)
+            storage.save_profile(profile, db_path=self.db_path, user_id=user_id)
             blocks, warnings = generate_schedule(
-                storage.list_tasks(db_path=self.db_path), profile, start_date=today, days=5
+                storage.list_tasks(db_path=self.db_path, user_id=user_id), profile, start_date=today, days=5
             )
-            storage.replace_schedule_blocks(blocks, db_path=self.db_path)
-            self._send_json(build_state_payload(db_path=self.db_path, warnings=warnings))
+            storage.replace_schedule_blocks(blocks, db_path=self.db_path, user_id=user_id)
+            self._send_json(build_state_payload(db_path=self.db_path, user_id=user_id, warnings=warnings))
             return
 
         if path == "/api/reset":
-            storage.seed_demo_semester(db_path=self.db_path, reference_date=today)
-            self._send_json(build_state_payload(db_path=self.db_path))
+            storage.seed_demo_semester(db_path=self.db_path, user_id=user_id, reference_date=today)
+            self._send_json(build_state_payload(db_path=self.db_path, user_id=user_id))
             return
 
         self.send_error(HTTPStatus.NOT_FOUND, "Unknown API endpoint")
@@ -314,6 +342,6 @@ def run_server(host: str = "0.0.0.0", port: int = 8080, db_path: Path | str | No
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Run CampusPilot 3D Web Studio")
     parser.add_argument("--host", default="0.0.0.0")
-    parser.add_argument("--port", type=int, default=8080)
+    parser.add_argument("--port", type=int, default=int(os.getenv("PORT", "8080")))
     args = parser.parse_args()
     run_server(host=args.host, port=args.port)

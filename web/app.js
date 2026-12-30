@@ -1,5 +1,23 @@
 import { CampusDeskScene } from "./scene3d.js";
 
+// Anonymous per-browser identity: every visitor gets their own plan.
+// The UUID lives in localStorage and is sent on every API call; the server
+// scopes all tasks/blocks/profile/logs to it (Supabase or SQLite).
+function campusPilotUserId() {
+  const KEY = "campuspilot-user-id";
+  let id = null;
+  try { id = window.localStorage.getItem(KEY); } catch (e) { /* private mode */ }
+  if (!id) {
+    id = (window.crypto && crypto.randomUUID)
+      ? crypto.randomUUID()
+      : "u-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 12);
+    try { window.localStorage.setItem(KEY, id); } catch (e) { /* ignore */ }
+  }
+  return id;
+}
+const CP_USER_ID = campusPilotUserId();
+const CP_HEADERS = { "X-CampusPilot-User": CP_USER_ID };
+
 const COURSE_STYLES = {
   "CS 301": { fg: "#2F4F6F", bg: "#E9EFF5" },
   "MATH 240": { fg: "#2D5A43", bg: "#E8F0EB" },
@@ -207,8 +225,15 @@ class CampusPilotApp {
     this.toastTimer = setTimeout(() => el.classList.add("is-hidden"), 2600);
   }
 
+  wireExportLink() {
+    document.querySelectorAll('a[href^="/api/export.ics"]').forEach((a) => {
+      a.href = "/api/export.ics?u=" + encodeURIComponent(CP_USER_ID);
+    });
+  }
+
   async loadState() {
-    const res = await fetch("/api/state");
+    this.wireExportLink();
+    const res = await fetch("/api/state", { headers: CP_HEADERS });
     this.state = await res.json();
     this.renderAll();
   }
@@ -216,7 +241,7 @@ class CampusPilotApp {
   async postAction(url, payload, toastMsg) {
     const res = await fetch(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...CP_HEADERS },
       body: JSON.stringify(payload),
     });
     this.state = await res.json();

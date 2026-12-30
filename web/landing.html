@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#F4EFE6" />
+  <title>CampusPilot — 3D Academic Planner &amp; Adaptive Replanning Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="landing.css" />
+</head>
+<body>
+  <!-- Full-Screen Interactive 3D Canvas -->
+  <div id="landing-3d-bg" class="landing-3d-bg" aria-hidden="true"></div>
+
+  <header class="site-nav">
+    <div class="nav-inner">
+      <a href="/" class="wordmark">
+        <span class="wordmark-dot"></span>
+        <span>CampusPilot</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#pillars">Features</a>
+        <a href="#workflow">How it works</a>
+        <a href="#architecture">Stack</a>
+        <a href="/studio" class="btn-nav">Open 3D Desk</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="page-layer">
+    <!-- Hero Section -->
+    <section class="hero">
+      <div class="hero-copy card-3d">
+        <div class="kicker">3D ACADEMIC PLANNER &amp; ADAPTIVE AGENT</div>
+        <h1 class="hero-title">A calm study desk that replans when your day breaks.</h1>
+        <p class="hero-lead">
+          CampusPilot turns scattered coursework, fixed lectures, and shifting energy into a realistic
+          five-day plan—built on an interactive 3D desk with an AI replanner that adapts cleanly
+          when life gets in the way.
+        </p>
+        <div class="hero-actions">
+          <a href="/studio" class="btn-primary">Launch 3D Study Desk</a>
+          <a href="#workflow" class="btn-secondary">See how replanning works</a>
+        </div>
+        <div class="hero-meta">
+          <span>Interactive Three.js 3D Desk</span>
+          <span>&bull;</span>
+          <span>Tool-calling replanner</span>
+          <span>&bull;</span>
+          <span>.ics Calendar export</span>
+        </div>
+      </div>
+
+      <!-- Interactive Live 3D Trigger & Agenda Card -->
+      <div class="hero-preview card-3d" data-tilt="true" aria-label="Interactive 3D schedule preview">
+        <div class="preview-header">
+          <div>
+            <div class="mono-label">LIVE 3D DESK CONTROL</div>
+            <div class="preview-title">Adaptive Agenda</div>
+          </div>
+          <button id="demo-replan-btn" class="preview-toggle" type="button">
+            Simulate: Fell behind 2h
+          </button>
+        </div>
+
+        <div id="preview-status" class="preview-status">
+          Watch the 3D blocks behind this card shift when you simulate a delay.
+        </div>
+
+        <div id="preview-blocks" class="preview-list">
+          <div class="p-block is-class">
+            <span class="p-time">10:00 – 11:15</span>
+            <span class="p-course stone">CS 301</span>
+            <div class="p-name">CS 301 Lecture</div>
+          </div>
+          <div class="p-block" style="border-left-color:#A8442E;">
+            <span class="p-time">11:35 – 12:20</span>
+            <span class="p-course terra">COGS 210</span>
+            <div class="p-name">Read Chapter 4 Summary</div>
+          </div>
+          <div class="p-block" style="border-left-color:#2F4F6F;">
+            <span class="p-time">13:30 – 14:20</span>
+            <span class="p-course cobalt">CS 301</span>
+            <div class="p-name">Graph Shortest-Path Lab</div>
+          </div>
+          <div class="p-block" style="border-left-color:#2D5A43;">
+            <span class="p-time">14:40 – 15:30</span>
+            <span class="p-course sage">MATH 240</span>
+            <div class="p-name">Linear Algebra Sheet 6</div>
+          </div>
+        </div>
+
+        <div class="preview-footer">
+          <span class="mono-label" id="preview-ledger">replan_schedule(energy="Normal")</span>
+          <a href="/studio" class="text-link">Open Full 3D Studio &rarr;</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Three Pillars (3D tilt cards) -->
+    <section id="pillars" class="section-band">
+      <div class="section-head card-3d-inline">
+        <div class="kicker">SPATIAL PLANNING · REAL SEMESTERS</div>
+        <h2 class="section-title">Scroll through your week in full 3D depth.</h2>
+      </div>
+
+      <div class="pillar-grid">
+        <article class="pillar-card card-3d" data-tilt="true">
+          <div class="mono-label">01 / CONSTRAINT ENGINE</div>
+          <h3>Plans around actual classes</h3>
+          <p>
+            Fixed lectures and labs stay locked on your weekly grid while study blocks fill genuine
+            free windows with built-in breaks and a daily workload cap.
+          </p>
+        </article>
+
+        <article class="pillar-card card-3d" data-tilt="true">
+          <div class="mono-label">02 / TOOL-CALLING COPILOT</div>
+          <h3>Rebuilds when plans slip</h3>
+          <p>
+            Tell CampusPilot you lost two hours, feel low energy, or got a surprise quiz. It runs
+            deterministic tools to reprioritize and logs every change transparently.
+          </p>
+        </article>
+
+        <article class="pillar-card card-3d" data-tilt="true">
+          <div class="mono-label">03 / TACTILE 3D STUDIO</div>
+          <h3>Stepped cards &amp; upright tasks</h3>
+          <p>
+            Inspect stepped course blocks and upright 3D task cards on a warm walnut desk, check
+            progress off on mobile or desktop, and export to <code>.ics</code>.
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <!-- How Replanning Works -->
+    <section id="workflow" class="section-band">
+      <div class="section-head card-3d-inline">
+        <div class="kicker">HOW IT WORKS</div>
+        <h2 class="section-title">Three calm steps from backlog to balanced week.</h2>
+      </div>
+
+      <div class="steps-grid">
+        <div class="step-item card-3d" data-tilt="true">
+          <div class="step-num">1</div>
+          <div>
+            <h4>Score deadlines &amp; energy</h4>
+            <p>
+              Every assignment is ranked transparently by days remaining, priority, work already in
+              progress, and cognitive load (<code>Deep</code>, <code>Medium</code>, <code>Light</code>).
+            </p>
+          </div>
+        </div>
+        <div class="step-item card-3d" data-tilt="true">
+          <div class="step-num">2</div>
+          <div>
+            <h4>Slice into focus sessions</h4>
+            <p>
+              Large labs split cleanly into 50-minute focus blocks with 20-minute recovery gaps—never
+              packing an unrealistic cram schedule.
+            </p>
+          </div>
+        </div>
+        <div class="step-item card-3d" data-tilt="true">
+          <div class="step-num">3</div>
+          <div>
+            <h4>Adapt via Gemini or local fallback</h4>
+            <p>
+              With a Gemini key, the agent calls tools natively; offline, a deterministic router
+              handles disruptions with identical reliability.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Technical Architecture & Launch -->
+    <section id="architecture" class="section-band">
+      <div class="arch-box card-3d" data-tilt="true">
+        <div>
+          <div class="kicker">READY FOR CLOUD SYNC &amp; DEMO</div>
+          <h2 class="section-title">Modular Python backend, WebGL 3D desk, Supabase-ready.</h2>
+          <p class="arch-copy">
+            Powered by standard-library Python HTTP serving, SQLite persistence ready to connect to
+            Supabase Postgres, deterministic scheduling, and a local vendored Three.js 3D engine.
+          </p>
+          <div class="hero-actions" style="margin-top:1.15rem;">
+            <a href="/studio" class="btn-primary">Enter CampusPilot 3D Desk</a>
+          </div>
+        </div>
+        <div class="arch-tags">
+          <span class="tag-chip">Python 3 · core/scheduler.py</span>
+          <span class="tag-chip">Gemini Tool-Calling + Fallback</span>
+          <span class="tag-chip">SQLite · Supabase-ready</span>
+          <span class="tag-chip">Three.js 3D Desk Studio</span>
+          <span class="tag-chip">RFC 5545 .ics Export</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span>CampusPilot · Paper &amp; Ink 3D Studio</span>
+      <div class="footer-links">
+        <a href="/studio">Open 3D Studio</a>
+        <a href="/api/export.ics" download="campuspilot-study-plan.ics">Download Sample .ics</a>
+      </div>
+    </div>
+  </footer>
+
+  <script type="module">
+    import { Landing3DScene } from "./landing3d.js";
+
+    const bgWrap = document.getElementById("landing-3d-bg");
+    let scene3d = null;
+    try {
+      scene3d = new Landing3DScene(bgWrap);
+    } catch (_) {
+      bgWrap.style.display = "none";
+    }
+
+    // Interactive 3D tilt on cards
+    if (window.matchMedia("(hover: hover)").matches) {
+      document.querySelectorAll('[data-tilt="true"]').forEach((card) => {
+        card.addEventListener("pointermove", (e) => {
+          const rect = card.getBoundingClientRect();
+          const x = (e.clientX - rect.left) / rect.width - 0.5;
+          const y = (e.clientY - rect.top) / rect.height - 0.5;
+          card.style.transform = `perspective(900px) rotateX(${(-y * 5).toFixed(2)}deg) rotateY(${(x * 5).toFixed(2)}deg) translateY(-2px)`;
+        });
+        card.addEventListener("pointerleave", () => {
+          card.style.transform = "";
+        });
+      });
+    }
+
+    // Interactive Live Replan simulation (syncs 2D preview AND 3D blocks!)
+    const btn = document.getElementById("demo-replan-btn");
+    const statusEl = document.getElementById("preview-status");
+    const listEl = document.getElementById("preview-blocks");
+    const ledgerEl = document.getElementById("preview-ledger");
+    let disrupted = false;
+
+    const normalHtml = listEl.innerHTML;
+    const disruptedHtml = `
+      <div class="p-block is-class">
+        <span class="p-time">10:00 – 11:15</span>
+        <span class="p-course stone">CS 301</span>
+        <div class="p-name">CS 301 Lecture</div>
+      </div>
+      <div class="p-block" style="border-left-color:#A8442E;">
+        <span class="p-time">14:00 – 14:45</span>
+        <span class="p-course terra">COGS 210</span>
+        <div class="p-name">Read Chapter 4 Summary</div>
+      </div>
+      <div class="p-block" style="border-left-color:#2F4F6F;">
+        <span class="p-time">15:05 – 15:55</span>
+        <span class="p-course cobalt">CS 301</span>
+        <div class="p-name">Graph Shortest-Path Lab</div>
+      </div>
+      <div class="p-block is-shifted">
+        <span class="p-time">Tomorrow · 09:00</span>
+        <span class="p-course sage">MATH 240</span>
+        <div class="p-name">Linear Algebra Sheet 6 (Moved cleanly)</div>
+      </div>
+    `;
+
+    btn.addEventListener("click", () => {
+      disrupted = !disrupted;
+      scene3d?.setDisrupted(disrupted);
+      if (disrupted) {
+        btn.textContent = "Reset 3D preview";
+        btn.classList.add("is-active");
+        statusEl.textContent = "3D blocks shifted: kept urgent today, moved Math to tomorrow.";
+        listEl.innerHTML = disruptedHtml;
+        ledgerEl.textContent = 'replan_schedule(available_from_today="14:00")';
+      } else {
+        btn.textContent = "Simulate: Fell behind 2h";
+        btn.classList.remove("is-active");
+        statusEl.textContent = "Watch the 3D blocks behind this card shift when you simulate a delay.";
+        listEl.innerHTML = normalHtml;
+        ledgerEl.textContent = 'replan_schedule(energy="Normal")';
+      }
+    });
+  </script>
+</body>
+</html>
