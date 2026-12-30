@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#F5F1E8" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>CampusPilot · 3D Academic Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="studio-shell">
+    <!-- Left / Center: Interactive 3D Study Desk Diorama -->
+    <main class="stage-pane">
+      <div id="canvas-wrap" class="canvas-wrap"></div>
+
+      <!-- Top Floating Editorial HUD -->
+      <header class="stage-hud-top">
+        <div class="brand-cluster">
+          <div class="brand-kicker" id="hud-term">Week 9 · Fall Term</div>
+          <h1 class="brand-title">CampusPilot</h1>
+          <div class="brand-sub" id="hud-student">Maya Lin · Interactive 3D Study Desk</div>
+        </div>
+
+        <div class="hud-controls">
+          <div class="pill-group" role="group" aria-label="Camera views">
+            <button class="pill-btn is-active" data-cam="overview">Desk</button>
+            <button class="pill-btn" data-cam="today">Today</button>
+            <button class="pill-btn" data-cam="board">5-Day Board</button>
+            <button class="pill-btn" data-cam="top">Top Plan</button>
+          </div>
+
+          <button id="btn-lighting" class="pill-btn" title="Toggle studio daylight vs warm desk lamp">
+            Daylight
+          </button>
+
+          <a href="/api/export.ics" class="pill-btn pill-link" download="campuspilot-study-plan.ics">
+            Export .ics
+          </a>
+        </div>
+      </header>
+
+      <!-- Bottom-Left Selected 3D Block Inspector + Hint -->
+      <div class="stage-hud-bottom">
+        <div id="block-inspector" class="inspector-card is-hidden">
+          <div class="inspector-top">
+            <span id="insp-time" class="mono-meta"></span>
+            <div class="inspector-top-right">
+              <span id="insp-course" class="course-pill"></span>
+              <button id="insp-close" class="insp-close-btn" type="button" aria-label="Close inspector">&times;</button>
+            </div>
+          </div>
+          <div id="insp-title" class="inspector-title"></div>
+          <div id="insp-rationale" class="inspector-rationale"></div>
+          <div id="insp-actions" class="inspector-actions"></div>
+        </div>
+
+        <div class="stage-hint">
+          Drag to orbit · Scroll to zoom · Tap any 3D card to inspect
+        </div>
+
+        <div class="zoom-controls" aria-label="Desk zoom controls">
+          <button id="btn-expand-stage" class="zoom-btn mobile-only-btn" type="button" title="Expand 3D desk">Expand</button>
+          <button id="btn-zoom-in" class="zoom-btn" type="button" title="Zoom in">+</button>
+          <button id="btn-zoom-reset" class="zoom-btn" type="button" title="Reset camera">Reset</button>
+          <button id="btn-zoom-out" class="zoom-btn" type="button" title="Zoom out">&minus;</button>
+        </div>
+      </div>
+
+      <div id="toast" class="toast is-hidden" role="status" aria-live="polite"></div>
+    </main>
+
+    <!-- Right: Editorial Paper & Ink Planner Drawer -->
+    <aside class="drawer-pane">
+      <div class="drawer-kpis" id="drawer-kpis"></div>
+
+      <nav class="drawer-tabs" role="tablist">
+        <button class="tab-btn is-active" data-tab="today">Today</button>
+        <button class="tab-btn" data-tab="tasks">Tasks</button>
+        <button class="tab-btn" data-tab="copilot">Copilot</button>
+        <button class="tab-btn" data-tab="setup">Setup</button>
+      </nav>
+
+      <div id="warning-banner" class="warning-banner is-hidden"></div>
+
+      <!-- TAB: TODAY -->
+      <section id="tab-today" class="tab-panel is-active">
+        <div class="panel-head">
+          <div>
+            <h2 class="serif-h2" id="today-heading">Today's Agenda</h2>
+            <div class="mono-meta" id="today-meta"></div>
+          </div>
+          <button id="btn-rebuild" class="btn-secondary">Rebuild Plan</button>
+        </div>
+        <div id="today-blocks-list" class="stack-list"></div>
+      </section>
+
+      <!-- TAB: TASKS -->
+      <section id="tab-tasks" class="tab-panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="serif-h2">Tasks & Deadlines</h2>
+            <div class="mono-meta" id="tasks-meta">Ranked by urgency & priority</div>
+          </div>
+          <button id="btn-toggle-add" class="btn-primary">+ Add Task</button>
+        </div>
+
+        <form id="add-task-form" class="card-form is-hidden">
+          <div class="field">
+            <label for="f-title">Task title</label>
+            <input id="f-title" type="text" placeholder="e.g., Graph coloring proof write-up" required />
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="f-course">Course</label>
+              <input id="f-course" type="text" value="CS 301" />
+            </div>
+            <div class="field">
+              <label for="f-due">Due date</label>
+              <input id="f-due" type="date" />
+            </div>
+          </div>
+          <div class="field-row three">
+            <div class="field">
+              <label for="f-mins">Minutes</label>
+              <input id="f-mins" type="number" min="15" max="480" step="15" value="60" />
+            </div>
+            <div class="field">
+              <label for="f-prio">Priority</label>
+              <select id="f-prio">
+                <option value="Urgent">Urgent</option>
+                <option value="High">High</option>
+                <option value="Normal" selected>Normal</option>
+                <option value="Low">Low</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="f-energy">Energy</label>
+              <select id="f-energy">
+                <option value="Deep">Deep</option>
+                <option value="Medium" selected>Medium</option>
+                <option value="Light">Light</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label for="f-notes">Short note</label>
+            <input id="f-notes" type="text" placeholder="Optional chapter or context" />
+          </div>
+          <div class="form-actions">
+            <button type="button" id="btn-cancel-add" class="btn-secondary">Cancel</button>
+            <button type="submit" class="btn-primary">Save & Schedule</button>
+          </div>
+        </form>
+
+        <div class="filter-bar">
+          <select id="filter-status">
+            <option value="Active">Active</option>
+            <option value="Todo">Todo</option>
+            <option value="In Progress">In Progress</option>
+            <option value="Done">Done</option>
+            <option value="All">All</option>
+          </select>
+          <select id="filter-course">
+            <option value="All">All Courses</option>
+          </select>
+        </div>
+
+        <div id="tasks-list" class="stack-list"></div>
+      </section>
+
+      <!-- TAB: COPILOT -->
+      <section id="tab-copilot" class="tab-panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="serif-h2">Adaptive Copilot</h2>
+            <div class="mono-meta" id="engine-badge">Engine · Local Heuristic</div>
+          </div>
+        </div>
+
+        <div class="scenario-grid">
+          <button class="scenario-btn" data-prompt="I fell behind and lost 2 hours earlier today. Replan my day realistically.">
+            Fell behind 2h
+          </button>
+          <button class="scenario-btn" data-prompt="I'm low energy today. Keep lighter tasks today and push heavy work to tomorrow.">
+            Low energy today
+          </button>
+          <button class="scenario-btn" data-prompt="Prioritize CS 301 across my upcoming blocks and rebuild the 5-day schedule.">
+            Focus CS 301
+          </button>
+        </div>
+
+        <form id="copilot-form" class="card-form">
+          <div class="field">
+            <label for="copilot-input">Tell CampusPilot what changed</label>
+            <textarea
+              id="copilot-input"
+              rows="3"
+              placeholder="e.g., Free after 16:00 today — finished Chapter 4 reading, add a 45m MATH 240 quiz due tomorrow."
+            ></textarea>
+          </div>
+          <button type="submit" id="btn-run-agent" class="btn-primary full-width">
+            Run Agent & Replan Desk
+          </button>
+        </form>
+
+        <div class="section-subhead">
+          <span>Tool Execution Ledger</span>
+          <span class="mono-meta" id="logs-count">0 runs</span>
+        </div>
+        <div id="agent-logs-list" class="stack-list"></div>
+      </section>
+
+      <!-- TAB: SETUP -->
+      <section id="tab-setup" class="tab-panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="serif-h2">Profile & Constraints</h2>
+            <div class="mono-meta">Saved to local SQLite</div>
+          </div>
+        </div>
+
+        <form id="profile-form" class="card-form">
+          <div class="field-row">
+            <div class="field">
+              <label for="p-name">Student name</label>
+              <input id="p-name" type="text" />
+            </div>
+            <div class="field">
+              <label for="p-term">Term label</label>
+              <input id="p-term" type="text" />
+            </div>
+          </div>
+          <div class="field-row three">
+            <div class="field">
+              <label for="p-cap">Daily cap (m)</label>
+              <input id="p-cap" type="number" min="60" max="600" step="30" />
+            </div>
+            <div class="field">
+              <label for="p-sess">Block (m)</label>
+              <input id="p-sess" type="number" min="25" max="90" step="5" />
+            </div>
+            <div class="field">
+              <label for="p-break">Break (m)</label>
+              <input id="p-break" type="number" min="5" max="30" step="5" />
+            </div>
+          </div>
+          <div class="field-row three">
+            <div class="field">
+              <label for="p-window">Peak focus</label>
+              <select id="p-window">
+                <option value="Morning">Morning</option>
+                <option value="Afternoon">Afternoon</option>
+                <option value="Evening">Evening</option>
+                <option value="Balanced">Balanced</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="p-start">Day start</label>
+              <input id="p-start" type="text" />
+            </div>
+            <div class="field">
+              <label for="p-end">Day end</label>
+              <input id="p-end" type="text" />
+            </div>
+          </div>
+          <button type="submit" class="btn-primary full-width">Save Preferences & Replan</button>
+        </form>
+
+        <div class="card-form">
+          <div class="field">
+            <label for="gemini-key">Optional Gemini API Key (session only)</label>
+            <input id="gemini-key" type="password" placeholder="Leave blank for local heuristic engine" />
+          </div>
+        </div>
+
+        <div class="section-subhead">
+          <span>Demo Controls</span>
+        </div>
+        <button id="btn-reset-demo" class="btn-secondary full-width">Reset to Demo Semester</button>
+      </section>
+    </aside>
+  </div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
