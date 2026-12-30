@@ -1,22 +1,16 @@
 import { CampusDeskScene } from "./scene3d.js";
+import {
+  authHeaders,
+  guestId,
+  handleSessionExpired,
+  initAuth,
+  session,
+} from "./auth.js";
 
-// Anonymous per-browser identity: every visitor gets their own plan.
-// The UUID lives in localStorage and is sent on every API call; the server
-// scopes all tasks/blocks/profile/logs to it (Supabase or SQLite).
-function campusPilotUserId() {
-  const KEY = "campuspilot-user-id";
-  let id = null;
-  try { id = window.localStorage.getItem(KEY); } catch (e) { /* private mode */ }
-  if (!id) {
-    id = (window.crypto && crypto.randomUUID)
-      ? crypto.randomUUID()
-      : "u-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 12);
-    try { window.localStorage.setItem(KEY, id); } catch (e) { /* ignore */ }
-  }
-  return id;
-}
-const CP_USER_ID = campusPilotUserId();
-const CP_HEADERS = { "X-CampusPilot-User": CP_USER_ID };
+// Identity: guest mode uses an anonymous per-browser UUID; logging in adds a
+// server session token and the plan is scoped to the account instead.
+// See auth.js. Headers are built per-request so login/logout apply instantly.
+const cpHeaders = () => authHeaders();
 
 const COURSE_STYLES = {
   "CS 301": { fg: "#2F4F6F", bg: "#E9EFF5" },
@@ -226,24 +220,42 @@ class CampusPilotApp {
   }
 
   wireExportLink() {
+    const current = session();
     document.querySelectorAll('a[href^="/api/export.ics"]').forEach((a) => {
-      a.href = "/api/export.ics?u=" + encodeURIComponent(CP_USER_ID);
+      a.href = current
+        ? "/api/export.ics?s=" + encodeURIComponent(current.token)
+        : "/api/export.ics?u=" + encodeURIComponent(guestId());
     });
   }
 
   async loadState() {
     this.wireExportLink();
-    const res = await fetch("/api/state", { headers: CP_HEADERS });
+    let res = await fetch("/api/state", { headers: cpHeaders() });
+    if (res.status === 401) {
+      handleSessionExpired();
+      this.showToast("Session expired — continuing as guest");
+      this.wireExportLink();
+      res = await fetch("/api/state", { headers: cpHeaders() });
+    }
     this.state = await res.json();
     this.renderAll();
   }
 
   async postAction(url, payload, toastMsg) {
-    const res = await fetch(url, {
+    let res = await fetch(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json", ...CP_HEADERS },
+      headers: { "Content-Type": "application/json", ...cpHeaders() },
       body: JSON.stringify(payload),
     });
+    if (res.status === 401) {
+      handleSessionExpired();
+      this.showToast("Session expired — continuing as guest");
+      res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...cpHeaders() },
+        body: JSON.stringify(payload),
+      });
+    }
     this.state = await res.json();
     this.renderAll();
     if (toastMsg) this.showToast(toastMsg);
@@ -610,4 +622,10 @@ class CampusPilotApp {
   }
 }
 
-new CampusPilotApp();
+initAuth();
+const app = new CampusPilotApp();
+window.addEventListener("campuspilot-auth-change", (e) => {
+  app.wireExportLink();
+  app.loadState();
+  app.showToast(e.detail ? `Logged in as ${e.detail.email}` : "Guest mode — your guest plan is here");
+});

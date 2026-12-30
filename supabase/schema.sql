@@ -70,3 +70,26 @@ alter table public.cp_profiles enable row level security;
 alter table public.cp_agent_logs enable row level security;
 -- No policies on purpose: anon/authenticated keys get nothing.
 -- The CampusPilot server uses the service-role key, which bypasses RLS.
+
+-- Accounts + sessions (login feature). Passwords are PBKDF2 hashes, session
+-- tokens are stored only as SHA-256 hashes. Guest mode needs no rows here:
+-- guests keep using their anonymous per-browser UUID as user_id.
+create table if not exists public.cp_users (
+    user_id text primary key,
+    email text not null unique,
+    password_hash text not null,
+    created_at text not null default ''
+);
+
+create table if not exists public.cp_sessions (
+    token_hash text primary key,
+    user_id text not null,
+    expires_at text not null,
+    created_at text not null default ''
+);
+
+create index if not exists cp_sessions_user_idx on public.cp_sessions (user_id);
+
+alter table public.cp_users enable row level security;
+alter table public.cp_sessions enable row level security;
+-- No policies on purpose, same as above: service-role only.

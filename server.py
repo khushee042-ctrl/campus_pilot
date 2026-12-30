@@ -1,8 +1,11 @@
 """Zero-dependency Python stdlib HTTP server for the CampusPilot 3D Web Studio.
 
-Per-user isolation: the frontend sends an anonymous per-browser UUID in the
+Per-user isolation: guests send an anonymous per-browser UUID in the
 ``X-CampusPilot-User`` header (``?u=`` query param for the .ics download link);
-all data is scoped to that user in Supabase (when configured) or SQLite.
+logged-in users send a server-issued session token as
+``Authorization: Bearer <token>`` (``?s=`` for the .ics download only) and
+their data is scoped to the account id. All data lives in Supabase (when
+configured) or SQLite.
 """
 
 from __future__ import annotations
@@ -14,6 +17,8 @@ import mimetypes
 import os
 import re
 import socket
+import threading
+import time
 from dataclasses import asdict
 from datetime import date, timedelta
 from http import HTTPStatus
@@ -22,7 +27,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
-from core import storage
+from core import auth, storage
 from core.agent import CampusPilotAgent
 from core.exporter import schedule_to_ics
 from core.models import FixedCommitment, Task
@@ -81,19 +86,74 @@ def build_state_payload(
     }
 
 
+# Simple in-memory login throttle: max failed attempts per (ip, email).
+_LOGIN_FAILURES: dict[str, list[float]] = {}
+_LOGIN_LOCK = threading.Lock()
+_LOGIN_MAX_FAILURES = 10
+_LOGIN_WINDOW_SECONDS = 600
+
+
+def _login_throttled(key: str) -> bool:
+    now = time.time()
+    with _LOGIN_LOCK:
+        attempts = [t for t in _LOGIN_FAILURES.get(key, []) if now - t < _LOGIN_WINDOW_SECONDS]
+        _LOGIN_FAILURES[key] = attempts
+        return len(attempts) >= _LOGIN_MAX_FAILURES
+
+
+def _record_login_failure(key: str) -> None:
+    with _LOGIN_LOCK:
+        _LOGIN_FAILURES.setdefault(key, []).append(time.time())
+
+
+def _clear_login_failures(key: str) -> None:
+    with _LOGIN_LOCK:
+        _LOGIN_FAILURES.pop(key, None)
+
+
 class CampusPilotHandler(BaseHTTPRequestHandler):
     """Serves static 3D web assets and JSON API endpoints backed by SQLite."""
 
     db_path: Path | str | None = None
 
-    def _user_id(self) -> str:
+    def _session_token(self) -> str:
+        header = self.headers.get("Authorization", "").strip()
+        if header.lower().startswith("bearer "):
+            return header[7:].strip()
+        token = self.headers.get("X-CampusPilot-Session", "").strip()
+        if token:
+            return token
+        # ?s= only so the .ics download link can carry the session.
+        return parse_qs(urlparse(self.path).query).get("s", [""])[0].strip()
+
+    def _account(self) -> dict[str, Any] | None:
+        """Logged-in account for the session token, else None (guest)."""
+        token = self._session_token()
+        if not token:
+            return None
+        session = storage.get_session(auth.hash_session_token(token), db_path=self.db_path)
+        if not session or auth.session_expired(str(session.get("expires_at", ""))):
+            return None
+        return storage.get_user_by_id(str(session["user_id"]), db_path=self.db_path)
+
+    def _guest_id(self) -> str:
         """Anonymous per-browser user id from header (or ?u= for download links)."""
         raw = self.headers.get("X-CampusPilot-User", "").strip()
         if not raw:
             raw = parse_qs(urlparse(self.path).query).get("u", [""])[0].strip()
-        if re.fullmatch(r"[A-Za-z0-9-]{8,64}", raw):
+        if re.fullmatch(r"[A-Za-z0-9-]{8,64}", raw) and not raw.startswith("acct-"):
             return raw
         return storage.DEFAULT_USER_ID
+
+    def _user_id(self) -> str:
+        account = self._account()
+        if account:
+            return str(account["user_id"])
+        return self._guest_id()
+
+    def _session_rejected(self) -> bool:
+        """True when a token was sent but is invalid/expired (not a guest)."""
+        return bool(self._session_token()) and self._account() is None
 
     def log_message(self, format: str, *args: Any) -> None:
         return  # Keep console clean during demos
@@ -137,6 +197,26 @@ class CampusPilotHandler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
         path = parsed.path
+
+        if path == "/api/auth/me":
+            account = self._account()
+            if account:
+                self._send_json({
+                    "authenticated": True,
+                    "email": account["email"],
+                    "user_id": account["user_id"],
+                })
+            elif self._session_token():
+                self._send_json({"authenticated": False, "guest": True},
+                                status=HTTPStatus.UNAUTHORIZED)
+            else:
+                self._send_json({"authenticated": False, "guest": True})
+            return
+
+        if path.startswith("/api/") and self._session_rejected():
+            self._send_json({"error": "Session expired. Please log in again."},
+                            status=HTTPStatus.UNAUTHORIZED)
+            return
 
         if path == "/api/state":
             user_id = self._user_id()
@@ -185,6 +265,83 @@ class CampusPilotHandler(BaseHTTPRequestHandler):
         data = target.read_bytes()
         self._send_bytes(data, f"{content_type}; charset=utf-8", cache_header)
 
+    def _issue_session(self, account: dict[str, Any], status: int = HTTPStatus.OK) -> None:
+        token = auth.new_session_token()
+        storage.create_session(
+            auth.hash_session_token(token),
+            str(account["user_id"]),
+            auth.session_expiry(),
+            db_path=self.db_path,
+        )
+        self._send_json(
+            {
+                "authenticated": True,
+                "token": token,
+                "email": account["email"],
+                "user_id": account["user_id"],
+            },
+            status=status,
+        )
+
+    def _handle_auth(self, path: str, body: dict[str, Any]) -> None:
+        if path == "/api/auth/logout":
+            token = self._session_token()
+            if token:
+                storage.delete_session(auth.hash_session_token(token), db_path=self.db_path)
+            self._send_json({"ok": True, "authenticated": False, "guest": True})
+            return
+
+        try:
+            email = auth.normalize_email(str(body.get("email", "")))
+            password = auth.validate_password(str(body.get("password", "")))
+        except auth.AuthError as exc:
+            self._send_json({"error": str(exc)}, status=HTTPStatus.BAD_REQUEST)
+            return
+
+        if path == "/api/auth/signup":
+            account_id = auth.new_account_user_id()
+            created = storage.create_user(
+                account_id, email, auth.hash_password(password), db_path=self.db_path
+            )
+            if not created:
+                self._send_json(
+                    {"error": "An account with this email already exists. Try logging in."},
+                    status=HTTPStatus.CONFLICT,
+                )
+                return
+            # Bring the guest plan along: move guest rows into the new account.
+            guest_id = str(body.get("guest_user_id", "")).strip()
+            merged = False
+            if re.fullmatch(r"[A-Za-z0-9-]{8,64}", guest_id) and not guest_id.startswith("acct-"):
+                merged = storage.reassign_user_data(guest_id, account_id, db_path=self.db_path)
+            if not merged:
+                storage.ensure_user_seeded(user_id=account_id, db_path=self.db_path)
+            self._issue_session(
+                {"user_id": account_id, "email": email}, status=HTTPStatus.CREATED
+            )
+            return
+
+        # Login: generic error + throttle; never reveal whether email exists.
+        throttle_key = f"{self.client_address[0]}|{email}"
+        if _login_throttled(throttle_key):
+            self._send_json(
+                {"error": "Too many failed attempts. Wait a few minutes and try again."},
+                status=HTTPStatus.TOO_MANY_REQUESTS,
+            )
+            return
+        account = storage.get_user_by_email(email, db_path=self.db_path)
+        stored_hash = str(account["password_hash"]) if account else None
+        if not auth.verify_password_or_dummy(password, stored_hash):
+            _record_login_failure(throttle_key)
+            self._send_json(
+                {"error": "Email or password is incorrect."},
+                status=HTTPStatus.UNAUTHORIZED,
+            )
+            return
+        _clear_login_failures(throttle_key)
+        storage.ensure_user_seeded(user_id=str(account["user_id"]), db_path=self.db_path)
+        self._issue_session(account)
+
     def do_POST(self) -> None:
         parsed = urlparse(self.path)
         path = parsed.path
@@ -195,6 +352,16 @@ class CampusPilotHandler(BaseHTTPRequestHandler):
             return
 
         today = date.today()
+
+        if path in ("/api/auth/signup", "/api/auth/login", "/api/auth/logout"):
+            self._handle_auth(path, body)
+            return
+
+        if path.startswith("/api/") and self._session_rejected():
+            self._send_json({"error": "Session expired. Please log in again."},
+                            status=HTTPStatus.UNAUTHORIZED)
+            return
+
         user_id = self._user_id()
         storage.ensure_user_seeded(user_id=user_id, db_path=self.db_path)
 

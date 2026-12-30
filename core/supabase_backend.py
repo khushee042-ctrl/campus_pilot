@@ -405,3 +405,86 @@ def has_user_data(user_id: str) -> bool:
 def clear_user_data(user_id: str) -> None:
     for table in ("cp_schedule_blocks", "cp_tasks", "cp_agent_logs", "cp_profiles"):
         _request("DELETE", table, query=_eq(user_id), prefer="return=minimal")
+
+
+# --------------------------------------------------------------------------
+# Accounts + sessions (cp_users / cp_sessions)
+# --------------------------------------------------------------------------
+
+def create_user(user_id: str, email: str, password_hash: str) -> bool:
+    """Insert an account; False if the email is already registered."""
+    existing = _request(
+        "GET", "cp_users", query={"email": f"eq.{email}", "select": "user_id", "limit": "1"}
+    )
+    if existing:
+        return False
+    try:
+        _request(
+            "POST", "cp_users",
+            body=[{
+                "user_id": user_id,
+                "email": email,
+                "password_hash": password_hash,
+                "created_at": datetime.now().isoformat(timespec="seconds"),
+            }],
+            prefer="return=minimal",
+        )
+    except SupabaseError as exc:
+        if "409" in str(exc) or "duplicate" in str(exc).lower():
+            return False
+        raise
+    return True
+
+
+def get_user_by_email(email: str) -> dict[str, Any] | None:
+    rows = _request(
+        "GET", "cp_users", query={"email": f"eq.{email}", "select": "*", "limit": "1"}
+    )
+    return rows[0] if rows else None
+
+
+def get_user_by_id(user_id: str) -> dict[str, Any] | None:
+    rows = _request(
+        "GET", "cp_users", query={"user_id": f"eq.{user_id}", "select": "*", "limit": "1"}
+    )
+    return rows[0] if rows else None
+
+
+def create_session(token_hash: str, user_id: str, expires_at: str) -> None:
+    _request(
+        "POST", "cp_sessions",
+        body=[{
+            "token_hash": token_hash,
+            "user_id": user_id,
+            "expires_at": expires_at,
+            "created_at": datetime.now().isoformat(timespec="seconds"),
+        }],
+        prefer="return=minimal",
+    )
+
+
+def get_session(token_hash: str) -> dict[str, Any] | None:
+    rows = _request(
+        "GET", "cp_sessions",
+        query={"token_hash": f"eq.{token_hash}", "select": "*", "limit": "1"},
+    )
+    return rows[0] if rows else None
+
+
+def delete_session(token_hash: str) -> None:
+    _request(
+        "DELETE", "cp_sessions",
+        query={"token_hash": f"eq.{token_hash}"},
+        prefer="return=minimal",
+    )
+
+
+def reassign_user_data(from_user_id: str, to_user_id: str) -> None:
+    """Move every row from a guest id to an account id (signup merge)."""
+    for table in ("cp_tasks", "cp_schedule_blocks", "cp_agent_logs", "cp_profiles"):
+        _request(
+            "PATCH", table,
+            query=_eq(from_user_id),
+            body={"user_id": to_user_id},
+            prefer="return=minimal",
+        )

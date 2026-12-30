@@ -114,6 +114,20 @@ def init_db(db_path: Path | str | None = None, seed_if_empty: bool = True) -> Pa
                 summary TEXT NOT NULL,
                 tool_calls_json TEXT NOT NULL
             );
+
+            CREATE TABLE IF NOT EXISTS users (
+                user_id TEXT PRIMARY KEY,
+                email TEXT NOT NULL UNIQUE,
+                password_hash TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS sessions (
+                token_hash TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL,
+                expires_at TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            );
             """
         )
 
@@ -769,3 +783,132 @@ def list_agent_logs(
         )
         for r in rows
     ]
+
+
+# --------------------------------------------------------------------------
+# Accounts + sessions (login feature; guest UUID flow above is unchanged)
+# --------------------------------------------------------------------------
+
+def create_user(
+    user_id: str, email: str, password_hash: str,
+    db_path: Path | str | None = None,
+) -> bool:
+    """Insert an account; False if the email is already registered."""
+    if _use_supabase(db_path):
+        try:
+            return supabase_backend.create_user(user_id, email, password_hash)
+        except supabase_backend.SupabaseError as exc:
+            print(f"[CampusPilot] Supabase create_user failed, using SQLite: {exc}")
+    init_db(db_path=db_path, seed_if_empty=False)
+    try:
+        with get_connection(db_path) as conn:
+            conn.execute(
+                "INSERT INTO users (user_id, email, password_hash, created_at) VALUES (?, ?, ?, ?)",
+                (user_id, email, password_hash, datetime.now().isoformat(timespec="seconds")),
+            )
+    except sqlite3.IntegrityError:
+        return False
+    return True
+
+
+def get_user_by_email(
+    email: str, db_path: Path | str | None = None
+) -> dict[str, Any] | None:
+    if _use_supabase(db_path):
+        try:
+            return supabase_backend.get_user_by_email(email)
+        except supabase_backend.SupabaseError as exc:
+            print(f"[CampusPilot] Supabase get_user_by_email failed, using SQLite: {exc}")
+    init_db(db_path=db_path, seed_if_empty=False)
+    with get_connection(db_path) as conn:
+        row = conn.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
+    return dict(row) if row else None
+
+
+def get_user_by_id(
+    user_id: str, db_path: Path | str | None = None
+) -> dict[str, Any] | None:
+    if _use_supabase(db_path):
+        try:
+            return supabase_backend.get_user_by_id(user_id)
+        except supabase_backend.SupabaseError as exc:
+            print(f"[CampusPilot] Supabase get_user_by_id failed, using SQLite: {exc}")
+    init_db(db_path=db_path, seed_if_empty=False)
+    with get_connection(db_path) as conn:
+        row = conn.execute("SELECT * FROM users WHERE user_id = ?", (user_id,)).fetchone()
+    return dict(row) if row else None
+
+
+def create_session(
+    token_hash: str, user_id: str, expires_at: str,
+    db_path: Path | str | None = None,
+) -> None:
+    if _use_supabase(db_path):
+        try:
+            supabase_backend.create_session(token_hash, user_id, expires_at)
+            return
+        except supabase_backend.SupabaseError as exc:
+            print(f"[CampusPilot] Supabase create_session failed, using SQLite: {exc}")
+    init_db(db_path=db_path, seed_if_empty=False)
+    with get_connection(db_path) as conn:
+        conn.execute(
+            "INSERT INTO sessions (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)",
+            (token_hash, user_id, expires_at, datetime.now().isoformat(timespec="seconds")),
+        )
+
+
+def get_session(
+    token_hash: str, db_path: Path | str | None = None
+) -> dict[str, Any] | None:
+    if _use_supabase(db_path):
+        try:
+            return supabase_backend.get_session(token_hash)
+        except supabase_backend.SupabaseError as exc:
+            print(f"[CampusPilot] Supabase get_session failed, using SQLite: {exc}")
+    init_db(db_path=db_path, seed_if_empty=False)
+    with get_connection(db_path) as conn:
+        row = conn.execute(
+            "SELECT * FROM sessions WHERE token_hash = ?", (token_hash,)
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def delete_session(token_hash: str, db_path: Path | str | None = None) -> None:
+    if _use_supabase(db_path):
+        try:
+            supabase_backend.delete_session(token_hash)
+            return
+        except supabase_backend.SupabaseError as exc:
+            print(f"[CampusPilot] Supabase delete_session failed, using SQLite: {exc}")
+    init_db(db_path=db_path, seed_if_empty=False)
+    with get_connection(db_path) as conn:
+        conn.execute("DELETE FROM sessions WHERE token_hash = ?", (token_hash,))
+
+
+def reassign_user_data(
+    from_user_id: str, to_user_id: str, db_path: Path | str | None = None
+) -> bool:
+    """Move a guest's rows to a fresh account (signup merge). True if moved."""
+    if from_user_id == to_user_id or from_user_id == DEFAULT_USER_ID:
+        return False
+    if _use_supabase(db_path):
+        try:
+            if not supabase_backend.has_user_data(from_user_id):
+                return False
+            supabase_backend.reassign_user_data(from_user_id, to_user_id)
+            return True
+        except supabase_backend.SupabaseError as exc:
+            print(f"[CampusPilot] Supabase reassign failed, using SQLite: {exc}")
+    init_db(db_path=db_path, seed_if_empty=False)
+    with get_connection(db_path) as conn:
+        exists = conn.execute(
+            "SELECT COUNT(*) FROM profile WHERE user_id = ?", (from_user_id,)
+        ).fetchone()[0]
+        if not exists:
+            return False
+        for table in ("tasks", "schedule_blocks", "agent_logs", "profile"):
+            conn.execute(
+                f"UPDATE {table} SET user_id = ? WHERE user_id = ?",
+                (to_user_id, from_user_id),
+            )
+    return True

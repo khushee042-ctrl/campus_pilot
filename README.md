@@ -65,10 +65,21 @@ python3 -m unittest discover -s tests -v
 
 ## Database: Supabase (optional) + per-user isolation
 
-Every visitor gets an anonymous per-browser UUID (stored in `localStorage`,
-sent as the `X-CampusPilot-User` header). All tasks, schedule blocks, profile
-and agent logs are scoped to that user — one student's plan never shows up for
-another student. This works on both database backends:
+Two ways in, both with fully separate data:
+
+- **Guest mode:** one tap, no account. The browser gets an anonymous UUID
+  (stored in `localStorage`, sent as the `X-CampusPilot-User` header) and all
+  tasks, schedule blocks, profile and agent logs are scoped to it.
+- **Account:** email + password sign-up / log-in. Passwords are stored only
+  as PBKDF2-HMAC-SHA256 hashes with per-user salts; the server issues an
+  opaque session token (only its SHA-256 hash is stored, 30-day expiry,
+  logout invalidates it). Data is scoped to the account id, so the same plan
+  follows the student across devices. Signing up from guest mode moves the
+  guest plan into the new account; logging out returns to the guest plan,
+  which is kept untouched. No email verification wall — judges can use guest
+  mode instantly or create an account in seconds.
+
+One student's plan never shows up for another student, on either backend:
 
 - **SQLite (default, zero setup):** local file, used automatically when no
   Supabase env vars are set. Fine for local runs and demos.
@@ -80,7 +91,12 @@ another student. This works on both database backends:
 1. Create a free project at [supabase.com](https://supabase.com).
 2. In the Supabase dashboard open **SQL Editor**, paste the contents of
    `supabase/schema.sql`, and click **Run** (creates `cp_tasks`,
-   `cp_schedule_blocks`, `cp_profiles`, `cp_agent_logs` with RLS enabled).
+   `cp_schedule_blocks`, `cp_profiles`, `cp_agent_logs`, plus `cp_users` /
+   `cp_sessions` for accounts, all with RLS enabled). Re-run the file after
+   updating CampusPilot — it is safe to run again (`create table if not
+   exists`). Until Supabase is connected, accounts live in the local SQLite
+   file, which on Render resets on redeploy — connect Supabase before real
+   students rely on their accounts.
 3. In **Project Settings → API**, copy the **Project URL** and the
    **service_role** key.
 4. Set them as environment variables — locally in `.env`, on Render in the
