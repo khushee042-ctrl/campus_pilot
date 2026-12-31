@@ -120,12 +120,11 @@ campus_pilot/
 
 ## Team
 
-Built by a two-member hackathon team:
+Made by two makers, equally:
 
-| Member | GitHub |
-| --- | --- |
-| [@khushee042-ctrl](https://github.com/khushee042-ctrl) | Repository owner |
-| [@nishikasingh158-cell](https://github.com/nishikasingh158-cell) | Team member |
+**[@khushee042-ctrl](https://github.com/khushee042-ctrl) & [@nishikasingh158-cell](https://github.com/nishikasingh158-cell)**
+
+Both are main makers of CampusPilot — equal credit, equal ownership of the work.
 
 ---
 
