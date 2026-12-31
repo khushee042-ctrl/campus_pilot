@@ -22,6 +22,18 @@
       <span id="auth-mode-badge" class="mode-badge">Auth · Local / Supabase-ready</span>
     </div>
 
+    <aside class="auth-aside" aria-hidden="true">
+      <div class="auth-kicker">CAMPUSPILOT · 3D STUDIO</div>
+      <p class="aside-title">Your week,<br><em>replanned</em><br>calmly.</p>
+      <div class="aside-blocks">
+        <div class="aside-block"><span>10:00</span> CS 301 Lecture</div>
+        <div class="aside-block is-focus"><span>11:35</span> Read Chapter 4</div>
+        <div class="aside-block"><span>13:30</span> Graph Lab</div>
+        <div class="aside-block is-moved"><span>Tomorrow</span> Linear Algebra, moved cleanly</div>
+      </div>
+      <p class="aside-note">Guest mode needs no account. Sign in only to sync your plan across devices.</p>
+    </aside>
+
     <section class="auth-card">
       <div class="auth-kicker">WORKSPACE ACCESS</div>
       <h1 class="auth-title">Open your 3D study desk</h1>
@@ -43,7 +55,10 @@
 
         <div class="field">
           <label for="auth-password">Password</label>
-          <input id="auth-password" type="password" placeholder="At least 8 characters" autocomplete="current-password" required />
+          <div class="pass-wrap">
+            <input id="auth-password" type="password" placeholder="At least 8 characters" autocomplete="current-password" required />
+            <button id="btn-pass-toggle" type="button" class="pass-toggle" aria-label="Show password">Show</button>
+          </div>
         </div>
 
         <button id="btn-submit" type="submit" class="btn-primary">Sign In to 3D Desk</button>
@@ -95,6 +110,15 @@
       submitBtn.textContent = mode === "signin" ? "Sign In to 3D Desk" : "Create Account & Enter";
       passInput.autocomplete = mode === "signin" ? "current-password" : "new-password";
     }
+
+    const passToggle = document.getElementById("btn-pass-toggle");
+    passToggle.addEventListener("click", () => {
+      const show = passInput.type === "password";
+      passInput.type = show ? "text" : "password";
+      passToggle.textContent = show ? "Hide" : "Show";
+      passToggle.setAttribute("aria-label", show ? "Hide password" : "Show password");
+      passInput.focus();
+    });
     tabSignin.addEventListener("click", () => setMode("signin"));
     tabSignup.addEventListener("click", () => setMode("signup"));
     if (new URLSearchParams(location.search).get("mode") === "signup") setMode("signup");
