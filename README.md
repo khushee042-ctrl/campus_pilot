@@ -118,7 +118,7 @@ campus_pilot/
 └── render.yaml    Render deployment config
 ```
 
-## Team
+## Makers
 
 Made by two makers, equally:
 
