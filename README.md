@@ -1,109 +1,138 @@
-# CampusPilot — 3D Academic Studio & Adaptive Replanning Agent
+<div align="center">
 
-An academic task planner and adaptive study-replanning agent built in Python + Three.js (plus an optional Streamlit interface). CampusPilot prioritizes assignments, builds a 5-day time-blocked schedule around recurring classes, and dynamically replans via tool-calling when your day changes.
+# CampusPilot
+
+### Your deadlines, planned. Then replanned when life happens.
+
+An AI study agent that turns assignments, tests and project deadlines into a
+realistic schedule — then monitors your progress and replans the work you miss.
+
+**[Live Demo](https://campus-pilot-on0u.onrender.com/)** ·
+**[Log in / Sign up](https://campus-pilot-on0u.onrender.com/login)** ·
+**[3D Studio](https://campus-pilot-on0u.onrender.com/studio)**
+
+![Python](https://img.shields.io/badge/Python-3.x-3776AB?style=flat-square&logo=python&logoColor=white)
+![Three.js](https://img.shields.io/badge/Three.js-3D%20Studio-000000?style=flat-square&logo=threedotjs&logoColor=white)
+![Supabase](https://img.shields.io/badge/Supabase-Postgres-3FCF8E?style=flat-square&logo=supabase&logoColor=white)
+![Render](https://img.shields.io/badge/Render-Live-46E3B7?style=flat-square&logo=render&logoColor=white)
+
+</div>
 
 ---
 
-## Project Architecture
+## The problem
 
-```mermaid
-flowchart LR
-    Web3D["3D Web Studio (web/ + Three.js)"] -->|REST JSON| Server["Zero-Dependency Server (server.py)"]
-    StreamlitUI["Optional Streamlit UI (app.py, ui/)"] --> Agent
-    Server --> Agent["CampusPilotAgent (core/agent.py)"]
-    Server --> Storage["SQLite Persistence (core/storage.py)"]
-    Agent -->|Tool calls| Storage
-    Agent -->|Constraint solve| Scheduler["Priority & Time-Block Engine (core/scheduler.py)"]
-    Agent -->|Gemini SDK or REST| Gemini["Google Gemini API"]
-    Agent -->|Offline fallback| Heuristic["Deterministic Intent Router"]
-    Storage --> ICS["iCalendar Export (core/exporter.py)"]
+College students juggle assignments, exams, project deadlines and attendance
+at the same time. A normal to-do list only stores tasks — it does not decide
+what to study today, how long it will take, or what changes when a day goes
+wrong.
+
+CampusPilot is an **agent, not a chatbot**. It plans, saves the plan with
+tools, checks progress, and replans unfinished work.
+
+## How the agent works
+
+```text
+Input  →  Understand  →  Prioritize  →  Plan  →  Execute  →  Monitor  →  Replan
 ```
 
-### 2-Person Team Split
+| Step | What happens |
+| --- | --- |
+| **Input** | Student adds tasks with course, due date and estimated time. |
+| **Understand** | The agent reads deadlines, energy level and daily study limit. |
+| **Prioritize** | Every task gets a transparent urgency / priority score. |
+| **Plan** | Focus blocks are scheduled around classes and fixed commitments. |
+| **Execute** | Tasks and schedule blocks are saved through tool calls. |
+| **Monitor** | Student marks sessions done, partly done, missed or stuck. |
+| **Replan** | Unfinished work is moved and the remaining days are rebalanced. |
 
-- **Member 1 — AI & Backend (`core/`, `server.py`)**
-  - `core/models.py` — Domain dataclasses (`Task`, `ScheduleBlock`, `StudentProfile`, `FixedCommitment`).
-  - `core/storage.py` — SQLite schema, CRUD operations, and mid-semester demo seeding.
-  - `core/scheduler.py` — Transparent urgency/priority scoring and constraint-aware slot allocation.
-  - `core/agent.py` — Gemini tool-calling agent (works via official SDK or built-in stdlib REST) with a local heuristic fallback.
-  - `core/exporter.py` — `.ics` calendar export for Google Calendar and Apple Calendar.
-  - `server.py` — Zero-install Python `ThreadingHTTPServer` serving the 3D frontend and JSON API.
+> Example: *"Physics assignment due Wednesday, math test on Friday and a
+> Python project due Sunday."* CampusPilot builds the week around all three —
+> and if Wednesday's session is missed, it replans instead of just showing
+> an overdue task.
 
-- **Member 2 — 3D Web Studio & Interface (`web/`, optional `app.py`)**
-  - `web/scene3d.js` — Interactive Three.js 3D study desk diorama (walnut desk, 5-day tactile planner board, course-colored study blocks, articulated brass desk lamp, camera presets, raycast selection).
-  - `web/app.js` & `web/styles.css` — Warm Editorial / Paper & Ink drawer synchronized bi-directionally with the 3D desk.
+## Features
 
----
+- **Login card on open** — sign up, log in, or continue as guest in one tap.
+- **Guest mode** — no account needed; each browser gets its own workspace.
+- **Per-user isolation** — one student's plan never shows up for another.
+- **Supabase database** — accounts, tasks and schedules persist in Postgres.
+- **3D study studio** — an interactive Three.js desk and planner board.
+- **Adaptive replanning** — missed work is rescheduled with a plain-language
+  explanation of the trade-off.
+- **Calendar export** — download your schedule as an `.ics` file for Google
+  Calendar or Apple Calendar.
+- **Works without an API key** — a deterministic local engine runs the agent
+  loop; an optional Gemini key can improve the language layer.
 
-## Quickstart (Zero-Install 3D Web Studio)
+## Tech stack
+
+| Layer | Technology |
+| --- | --- |
+| Frontend | HTML, CSS, JavaScript, Three.js |
+| Backend | Python `ThreadingHTTPServer` (zero-dependency `server.py`) |
+| Agent | Tool-calling planner with deterministic fallback, optional Gemini |
+| Database | Supabase (Postgres) with SQLite fallback for local runs |
+| Auth | Email + password, PBKDF2 hashes, server-side sessions |
+| Hosting | Render (live app), GitHub (code) |
+
+## Run locally
 
 ```bash
-cd campus-pilot
+git clone https://github.com/khushee042-ctrl/campus_pilot.git
+cd campus_pilot
 
-# Optional: add GEMINI_API_KEY in .env (or enter it in the Setup tab)
+# Optional: add GEMINI_API_KEY in .env
 cp .env.example .env
 
 python3 server.py --port 8080
 ```
 
-Open `http://127.0.0.1:8080` on this device, or use the printed `http://<LAN-IP>:8080` URL on any other phone connected to the same Wi-Fi or hotspot. (Use `--host 127.0.0.1` to restrict to localhost only.)
+Open `http://127.0.0.1:8080`. No installs are needed for the web studio.
 
-### Optional Streamlit Version
-
-```bash
-pip install -r requirements.txt
-streamlit run app.py
-```
-
-### Running Tests
+Run the tests:
 
 ```bash
 python3 -m unittest discover -s tests -v
 ```
 
----
-
-## Database: Supabase (optional) + per-user isolation
-
-Two ways in, both with fully separate data:
-
-- **Guest mode:** one tap, no account. The browser gets an anonymous UUID
-  (stored in `localStorage`, sent as the `X-CampusPilot-User` header) and all
-  tasks, schedule blocks, profile and agent logs are scoped to it.
-- **Account:** email + password sign-up / log-in. Passwords are stored only
-  as PBKDF2-HMAC-SHA256 hashes with per-user salts; the server issues an
-  opaque session token (only its SHA-256 hash is stored, 30-day expiry,
-  logout invalidates it). Data is scoped to the account id, so the same plan
-  follows the student across devices. Signing up from guest mode moves the
-  guest plan into the new account; logging out returns to the guest plan,
-  which is kept untouched. No email verification wall — judges can use guest
-  mode instantly or create an account in seconds.
-
-One student's plan never shows up for another student, on either backend:
-
-- **SQLite (default, zero setup):** local file, used automatically when no
-  Supabase env vars are set. Fine for local runs and demos.
-- **Supabase (Postgres):** persistent cloud database, recommended for the
-  deployed site (Render's free disk resets on redeploy).
-
-### Enable Supabase
+### Enable Supabase (for deployment)
 
 1. Create a free project at [supabase.com](https://supabase.com).
-2. In the Supabase dashboard open **SQL Editor**, paste the contents of
-   `supabase/schema.sql`, and click **Run** (creates `cp_tasks`,
-   `cp_schedule_blocks`, `cp_profiles`, `cp_agent_logs`, plus `cp_users` /
-   `cp_sessions` for accounts, all with RLS enabled). Re-run the file after
-   updating CampusPilot — it is safe to run again (`create table if not
-   exists`). Until Supabase is connected, accounts live in the local SQLite
-   file, which on Render resets on redeploy — connect Supabase before real
-   students rely on their accounts.
-3. In **Project Settings → API**, copy the **Project URL** and the
-   **service_role** key.
-4. Set them as environment variables — locally in `.env`, on Render in the
-   service's **Environment** tab:
-   - `SUPABASE_URL` = the Project URL
-   - `SUPABASE_SERVICE_ROLE_KEY` = the service_role key (server-side only —
-     never commit it or paste it in chat)
-5. Redeploy / restart. `GET /api/state` reports `"database": "supabase"`.
-   If Supabase is ever unreachable, the server falls back to SQLite so the
-   demo keeps running.
+2. In **SQL Editor**, paste and run [`supabase/schema.sql`](supabase/schema.sql).
+3. Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` as environment
+   variables on your host (server-side only — never commit the key).
+4. Redeploy. `GET /api/state` reports `"database": "supabase"`.
+
+Without Supabase, CampusPilot automatically uses a local SQLite file.
+
+## Project structure
+
+```text
+campus_pilot/
+├── core/          Agent, scheduler, storage, auth, .ics exporter
+├── web/           Landing page, login page, 3D studio (Three.js)
+├── supabase/      Database schema (tasks, users, sessions)
+├── tests/         Unit tests — agent, isolation, auth, login card
+├── server.py      Zero-dependency Python web server + JSON API
+└── render.yaml    Render deployment config
+```
+
+## Team
+
+Built by a two-member hackathon team:
+
+| Member | GitHub |
+| --- | --- |
+| [@khushee042-ctrl](https://github.com/khushee042-ctrl) | Repository owner |
+| [@nishikasingh158-cell](https://github.com/nishikasingh158-cell) | Team member |
+
+---
+
+<div align="center">
+
+**CampusPilot** — plan the week, survive the week.
+
+[Try the live demo](https://campus-pilot-on0u.onrender.com/)
+
+</div>
