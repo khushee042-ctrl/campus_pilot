@@ -7,6 +7,9 @@
 
 const GUEST_KEY = "campuspilot-user-id";
 const SESSION_KEY = "campuspilot-session";
+// Set once the visitor picks guest (or dismisses the welcome card), so the
+// login card only appears automatically on the very first open.
+const GUEST_CHOSEN_KEY = "campuspilot-guest-chosen";
 
 function storageGet(key) {
   try { return window.localStorage.getItem(key); } catch (e) { return null; }
@@ -27,6 +30,14 @@ export function guestId() {
     storageSet(GUEST_KEY, id);
   }
   return id;
+}
+
+export function guestChosen() {
+  return storageGet(GUEST_CHOSEN_KEY) === "1";
+}
+
+export function markGuestChosen() {
+  storageSet(GUEST_CHOSEN_KEY, "1");
 }
 
 export function session() {
@@ -70,7 +81,7 @@ function ensureOverlay() {
       <div class="cp-auth-close-row">
         <div>
           <div class="cp-auth-kicker">CampusPilot account</div>
-          <h2 class="cp-auth-title" id="cp-auth-title">Welcome back</h2>
+          <h2 class="cp-auth-title" id="cp-auth-title">Welcome to CampusPilot</h2>
         </div>
         <button type="button" class="cp-auth-close" data-auth-close aria-label="Close">&times;</button>
       </div>
@@ -105,6 +116,9 @@ function ensureOverlay() {
     tab.addEventListener("click", () => setMode(tab.dataset.authTab));
   });
   overlay.querySelector("#cp-auth-guest").addEventListener("click", () => {
+    // Remember the choice so the card does not auto-appear on later opens.
+    markGuestChosen();
+    guestId();
     closeAuth();
     // Already a guest unless logged in; if logged in, guest means log out.
     if (session()) logout();
@@ -124,11 +138,11 @@ function setMode(next) {
     tab.classList.toggle("is-active", tab.dataset.authTab === mode);
   });
   root.querySelector("#cp-auth-title").textContent =
-    mode === "signup" ? "Create your account" : "Welcome back";
+    mode === "signup" ? "Create your account" : "Welcome to CampusPilot";
   root.querySelector("#cp-auth-sub").textContent =
     mode === "signup"
       ? "Your guest plan moves into your account, so it follows you to any device."
-      : "Log in to pick up your plan on any device. Your guest plan stays saved here too.";
+      : "Log in to pick up your plan on any device, or continue as guest with no account.";
   root.querySelector("#cp-auth-submit").textContent =
     mode === "signup" ? "Sign up" : "Log in";
   root.querySelector("#cp-auth-password").autocomplete =
@@ -151,7 +165,11 @@ export function openAuth(nextMode) {
 }
 
 export function closeAuth() {
-  if (overlay) overlay.classList.add("is-hidden");
+  if (!overlay || overlay.classList.contains("is-hidden")) return;
+  overlay.classList.add("is-hidden");
+  // Dismissing the card without signing in (close button, backdrop, Escape,
+  // or Continue as Guest) counts as choosing guest: do not auto-show again.
+  if (!session()) markGuestChosen();
 }
 
 async function submitAuth(e) {
@@ -178,8 +196,8 @@ async function submitAuth(e) {
       return;
     }
     root.querySelector("#cp-auth-password").value = "";
-    closeAuth();
     setSession({ token: data.token, email: data.email });
+    closeAuth();
   } catch (err) {
     showError("Could not reach the server. Check your connection and try again.");
   } finally {
@@ -190,6 +208,8 @@ async function submitAuth(e) {
 
 export async function logout() {
   const current = session();
+  // Signing out returns to guest mode; do not nag with the card next open.
+  markGuestChosen();
   setSession(null);
   if (!current) return;
   try {
@@ -236,12 +256,20 @@ function renderSlots() {
 export function initAuth() {
   guestId();
   renderSlots();
-  // Validate a stored session once; clear it quietly if it expired.
   const current = session();
-  if (!current) return;
+  if (!current) {
+    // First open in this browser: show the login card automatically.
+    // Signed-in visitors and anyone who already chose guest skip it.
+    if (!guestChosen()) openAuth("login");
+    return;
+  }
+  // Validate a stored session once; clear it quietly if it expired.
   fetch("/api/auth/me", { headers: { Authorization: "Bearer " + current.token } })
     .then((res) => {
-      if (res.status === 401) handleSessionExpired();
+      if (res.status === 401) {
+        handleSessionExpired();
+        if (!guestChosen()) openAuth("login");
+      }
     })
     .catch(() => { /* offline: keep session, API calls will surface errors */ });
 }

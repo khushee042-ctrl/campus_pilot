@@ -64,7 +64,7 @@
 
   <script type="module">
     import { Landing3DScene } from "/landing3d.js";
-    import { guestId } from "/auth.js";
+    import { guestId, markGuestChosen } from "/auth.js";
 
     const bgEl = document.getElementById("login-3d-bg");
     try { new Landing3DScene(bgEl); } catch (_) { bgEl.style.display = "none"; }
@@ -129,6 +129,7 @@
 
     document.getElementById("btn-guest").addEventListener("click", () => {
       guestId(); // ensure this browser has its own guest workspace
+      markGuestChosen(); // do not auto-show the login card on later opens
       window.location.href = "/studio";
     });
   </script>
